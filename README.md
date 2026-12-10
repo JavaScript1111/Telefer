@@ -11,12 +11,21 @@ This is the complete source code and the build instructions for the official alt
 <details>
 <summary>Other sources</summary>
 
-* [**Telegram X** on Huawei AppGallery](https://appgallery.huawei.com/app/C101754199)
 * [**GitHub Releases**](https://github.com/TGX-Android/Telegram-X/releases)
 
 </details>
 
 ## Build instructions
+
+Only standard Android is supported. Builds run on Linux; Huawei/HMS, Windows and macOS build support has been removed.
+
+### APK via GitHub Actions
+
+The workflow `.github/workflows/android-apk.yml` builds an installable, debug-signed `LatestDebug` APK on pushes, pull requests, and manually via **Actions → Android APK → Run workflow**. Download it from the run’s **Artifacts → android-debug-apk**. By default it targets ARM64 phones; manual runs can select another ABI or all ABIs.
+
+Optionally configure repository secrets `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` with your own Telegram API credentials. Without them, the project’s sample credentials are used (not suitable for publishing). No release keystore is required. Debug builds are not production releases, and separate runs may use different debug signing keys, requiring a reinstall. Firebase push is not configured for the example package.
+
+SDK, NDK, CMake and Rust versions are read from `version.properties`; these versions must be available from their upstream distributors.
 
 ### Prerequisites
 
@@ -26,13 +35,6 @@ This is the complete source code and the build instructions for the official alt
 * At least **7,32GB** of free disk space when cloning with `--shallow-submodules --depth=1`
 * At least **2-5x** times more disk space for files generated during build process.
 
-#### macOS
-
-* [Homebrew](https://brew.sh)
-* git with LFS: `$ brew install git git-lfs && git lfs install`
-* JDK: `$ brew install openjdk@25`
-* [rustup](https://rustup.rs), then Rust of `version.rust` of `version.properties` with targets of Android: `$ scripts/setup-rust.sh`, which prints `rust.dir` for `local.properties`
-
 #### Ubuntu
 
 * git with LFS: `# apt install git git-lfs`
@@ -40,18 +42,6 @@ This is the complete source code and the build instructions for the official alt
 * JDK: `# apt install openjdk-25-jdk`
 * rustup, and gcc to link build scripts of Rust and to build the weights of Opus: `# apt install rustup gcc`, then Rust of `version.rust` of `version.properties` with targets of Android: `$ scripts/setup-rust.sh`, which prints `rust.dir` for `local.properties`. Run it again after a change of `version.rust`
 * If multiple JDK versions are installed:<br/>`# update-java-alternatives --list`<br/>`# update-java-alternatives --set java-1.25.0-openjdk-amd64` (or other compatible version)
-
-#### Windows
-
-* [MSYS2](https://www.msys2.org/#installation) (**UCRT64** environment)
-* Update packages: `pacman -Syu`
-* Run `pacman -S --needed git mingw-w64-ucrt-x86_64-git-lfs mingw-w64-ucrt-x86_64-gcc perl make diffutils`
-* Run `git lfs install`
-* Run `git config --global core.longpaths true`
-* [rustup](https://rustup.rs), then Rust of `version.rust` of `version.properties` with targets of Android: `scripts/setup-rust.sh`, which prints `rust.dir` for `local.properties`
-* Clone the repository
-* Set `msys2.dir` in `local.properties` after cloning
-* Note: you have to use `\\` or `/` as path separator in properties files
 
 ### Building
 
@@ -81,7 +71,7 @@ This is the complete source code and the build instructions for the official alt
 
 #### Building
 
-Set up Android SDK, NDK and `local.properties`, on Windows in MSYS2:
+Set up Android SDK, NDK and `local.properties`, on Linux:
 ```shell
 scripts/setup.sh
 ```
@@ -139,8 +129,6 @@ If you downloaded **Telegram X** APK from somewhere and would like to simply ver
 In order to obtain **SHA-256** of the APK:
 
 * `$ sha256sum <path-to-apk>` on **Ubuntu**
-* `$ shasum -a 256 <path-to-apk>` on **macOS**
-* `$ certutil -hashfile <path-to-apk> SHA256` on **Windows**
 
 Once obtained, there are three ways to find out the commit for the specific checksum:
 

@@ -120,7 +120,6 @@ abstract class BuildLibvpxTask : BuildNativeLibraryTask() {
         requireDir(
           prebuilt.resolve("bin")
         ).absolutePath,
-        msys2Path(msys2Dir),
         System.getenv("PATH")?.takeIf { it.isNotEmpty() }
       ).filterNotNull().joinToString(File.pathSeparator),
 
@@ -193,7 +192,7 @@ abstract class BuildLibvpxTask : BuildNativeLibraryTask() {
       logFile,
       mapOf(
         "configure" to arrayOf(
-          *resolveScript(configure, msys2Dir),
+          *resolveScript(configure),
           "--libc=${sysroot.toPosixPath()}",
           "--prefix=${output.toPosixPath()}",
           "--target=${libvpxTarget}",
@@ -244,18 +243,6 @@ abstract class BuildLibvpxTask : BuildNativeLibraryTask() {
       c.append(newSourceContent)
     }
 
-    val makeParams = mutableListOf<String>()
-    if (isWindowsHost() && abi == "armeabi-v7a") {
-      val converter = requireFile(input.resolve("build/make/ads2gas.pl"))
-      val script = build.resolve("ads2gas.sh")
-      // Keep shell escapes out of the Windows command line.
-      writeToFile(script) { sh ->
-        sh.append("set -o pipefail\n")
-        sh.append("tr -d '\\r' | perl \"${converter.toPosixPath()}\"\n")
-      }
-      makeParams += "ASM_CONVERSION=bash ${script.toPosixPath()}"
-    }
-
     runCommands(
       TAG,
       env,
@@ -263,9 +250,8 @@ abstract class BuildLibvpxTask : BuildNativeLibraryTask() {
       logFile,
       mapOf(
         "make" to arrayOf(
-          resolveBinary("make", msys2Dir),
+          resolveBinary("make"),
           "-j${Runtime.getRuntime().availableProcessors()}",
-          *makeParams.toTypedArray(),
           "install"
         )
       )

@@ -11,9 +11,6 @@ import tgx.gradle.fatal
 import tgx.gradle.getIntOrThrow
 import tgx.gradle.getOrThrow
 import tgx.gradle.loadProperties
-import tgx.gradle.task.isWindowsHost
-import tgx.gradle.task.validateMsys2Dir
-import java.io.File
 import java.util.*
 
 private fun getOrDefault(properties: Properties, key: String, defaults: Properties): String {
@@ -46,7 +43,7 @@ abstract class AppConfigurationSource : ValueSource<ApplicationConfig, AppConfig
       keystoreFilePath == null ||
       properties.getProperty("app.experimental", "false") == "true"
     val applicationExtension = getOrDefault(properties, "tgx.extension", defaults).also {
-      require(it == "none" || it == "hms")
+      require(it == "none")
     }
 
     val sampleApiId = defaults.getIntOrThrow("telegram.api_id")
@@ -81,28 +78,12 @@ abstract class AppConfigurationSource : ValueSource<ApplicationConfig, AppConfig
       fatal("rust.dir is not set in local.properties, see scripts/setup-rust.sh")
     }
 
-    val msys2Dir = if (isWindowsHost()) {
-      properties.getOrThrow("msys2.dir").also {
-        if (it.isEmpty()) {
-          fatal("msys2.dir is not set")
-        }
-        if (it.any(Char::isWhitespace)) {
-          fatal("msys2.dir contains whitespace: $it")
-        }
-        validateMsys2Dir(File(it))
-      }
-    } else {
-      ""
-    }
-
     return ApplicationConfig(
       // local.properties & local.properties.sample
       sdkDir =
         sdkDir,
       rustDir =
         rustDir,
-      msys2Dir =
-        msys2Dir,
       applicationName =
         applicationName,
       applicationId =
@@ -113,8 +94,6 @@ abstract class AppConfigurationSource : ValueSource<ApplicationConfig, AppConfig
         properties.getProperty("app.sources_url", ""),
       isExperimentalBuild =
         isExperimentalBuild,
-      isHuaweiBuild =
-        applicationExtension == "hms",
       googleServicesFile =
         properties.getProperty("google_services.file", "").takeIf { it.isNotEmpty() },
       forceOptimize =
@@ -135,8 +114,6 @@ abstract class AppConfigurationSource : ValueSource<ApplicationConfig, AppConfig
         properties.getProperty("app.google_download_url", null),
       galaxyStoreUrl =
         properties.getProperty("app.galaxy_download_url", null),
-      huaweiAppGalleryUrl =
-        properties.getProperty("app.huawei_download_url", null),
       amazonAppStoreUrl =
         properties.getProperty("app.amazon_download_url", null),
       pullRequests =

@@ -198,7 +198,6 @@ public class AppUpdater implements
       BuildConfig.DOWNLOAD_URL,
       BuildConfig.GOOGLE_PLAY_URL,
       BuildConfig.GALAXY_STORE_URL,
-      BuildConfig.HUAWEI_APPGALLERY_URL,
       BuildConfig.AMAZON_APPSTORE_URL
     );
   }
