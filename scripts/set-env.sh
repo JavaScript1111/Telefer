@@ -10,28 +10,11 @@ test -f version.properties || { echo -e "${STYLE_ERROR}You must call this script
 
 PLATFORM="$(uname -s)"
 case "${PLATFORM}" in
-  Darwin*)
-    if [ "$(uname -m)" = arm64 ]; then
-      PLATFORM=mac_arm64
-    else
-      PLATFORM=mac_x86_64
-    fi
-    BUILD_PLATFORM=darwin-x86_64
-    CPU_COUNT=$(sysctl -n hw.logicalcpu_max)
-    DEFAULT_ANDROID_SDK_ROOT=~/Library/Android/sdk
-    ;;
   Linux*)
     PLATFORM=linux
     BUILD_PLATFORM=linux-x86_64
     CPU_COUNT=$(lscpu -p | grep -Evc '^#')
     DEFAULT_ANDROID_SDK_ROOT=~/Android/Sdk
-    ;;
-  MINGW*|MSYS*)
-    PLATFORM=windows
-    BUILD_PLATFORM=windows-x86_64
-    CPU_COUNT=$(nproc --all)
-    DEFAULT_ANDROID_SDK_ROOT=~/AppData/Local/Android/Sdk
-    WIN_PATCH_REQUIRED=true
     ;;
   *)
     echo -e "${STYLE_ERROR}Unsupported platform: ${PLATFORM}. Aborting.${STYLE_END}"
@@ -43,7 +26,7 @@ ANDROID_SDK_PATH=$ANDROID_SDK_ROOT
 if [ ! "$IGNORE_SDK" ]; then
   if [[ ! -d ${ANDROID_SDK_ROOT} ]]; then
     if [[ "$1" == "--default-sdk-root" ]]; then
-      ANDROID_SDK_ROOT=$DEFAULT_ANDROID_SDK
+      ANDROID_SDK_ROOT=$DEFAULT_ANDROID_SDK_ROOT
     else
       while true; do
         read -r -p "ANDROID_SDK_ROOT is not set. Default is ${DEFAULT_ANDROID_SDK_ROOT}. Proceed with default? [Y/n]: " yn
@@ -56,10 +39,6 @@ if [ ! "$IGNORE_SDK" ]; then
     fi
   fi
 
-  if [ "$PLATFORM" = windows ] && [ -n "$ANDROID_SDK_ROOT" ]; then
-    # PATH of MSYS2 separates folders with colons, so it needs POSIX paths
-    ANDROID_SDK_PATH=$(cygpath -u "$ANDROID_SDK_ROOT")
-  fi
 
   CMAKE_VERSION=$(scripts/./read-property.sh version.properties version.cmake)
   if [[ ! "$CMAKE_VERSION" =~ ^[_0-9\.]+$ ]]; then
@@ -104,7 +83,6 @@ export THIRDPARTY_LIBRARIES
 PATH="$ANDROID_SDK_PATH/cmdline-tools/latest/bin:$(pwd)/scripts:$(pwd)/scripts/private:$PATH"
 export PATH
 
-export WIN_PATCH_REQUIRED
 
 function validate_file {
   test -f "$1" || (echo "File not found: $1" && false)

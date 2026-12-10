@@ -265,17 +265,10 @@ fun findHostAbi(): String =
   }
 
 fun findHostTag(): String {
-  val os = System.getProperty("os.name")
-  return when {
-    os.startsWith("mac", ignoreCase = true) ->
-      "darwin-x86_64"
-    os.startsWith("Linux", ignoreCase = true) ->
-      "linux-x86_64"
-    os.startsWith("Windows", ignoreCase = true) ->
-      "windows-x86_64"
-    else ->
-      error("Unknown system: $os")
+  require(System.getProperty("os.name").equals("Linux", ignoreCase = true)) {
+    "Building is supported only on Linux"
   }
+  return "linux-x86_64"
 }
 
 fun VariantOutput.findAbiFilters(ifEmpty: List<String>): List<String> =

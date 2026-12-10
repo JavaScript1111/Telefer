@@ -215,7 +215,6 @@ abstract class BuildFfmpegTask : BuildNativeLibraryTask() {
         requireDir(
           prebuilt.resolve("bin")
         ).absolutePath,
-        msys2Path(msys2Dir),
         System.getenv("PATH")?.takeIf { it.isNotEmpty() }
       ).filterNotNull().joinToString(File.pathSeparator),
 
@@ -274,7 +273,7 @@ abstract class BuildFfmpegTask : BuildNativeLibraryTask() {
 
     val commands = linkedMapOf(
       "configure" to arrayOf(
-        *resolveScript(configure, msys2Dir),
+        *resolveScript(configure),
         "--prefix=${
           output.toPosixPath()
         }",
@@ -353,13 +352,13 @@ abstract class BuildFfmpegTask : BuildNativeLibraryTask() {
         *extraParams.toTypedArray()
       ),
       "make" to arrayOf(
-        resolveBinary("make", msys2Dir),
+        resolveBinary("make"),
         "-f", "Makefile",
         "-f", speedFlags.name,
         "-j${Runtime.getRuntime().availableProcessors()}"
       ),
       "install" to arrayOf(
-        resolveBinary("make", msys2Dir),
+        resolveBinary("make"),
         "-f", "Makefile",
         "-f", speedFlags.name,
         "-j${Runtime.getRuntime().availableProcessors()}",

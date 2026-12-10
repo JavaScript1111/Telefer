@@ -1,0 +1,104 @@
+name: Android APK
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      abi:
+        description: Device architecture (all builds a universal APK)
+        type: choice
+        default: arm64
+        options:
+          - arm64
+          - arm32
+          - x64
+          - x86
+          - all
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      TERM: xterm
+    steps:
+      - name: Check out source and native dependencies
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          lfs: true
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Fetch submodule LFS objects
+        run: |
+          git lfs install
+          git submodule foreach --recursive 'git lfs pull'
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install native build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential ninja-build nasm yasm perl autoconf automake libtool pkg-config
+
+      - name: Install pinned SDK, NDK, CMake and Rust
+        run: |
+          scripts/setup-sdk.sh
+          scripts/setup-rust.sh
+
+      - name: Configure standard Android debug build
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+        run: |
+          cp local.properties.sample local.properties
+          printf '\nsdk.dir=%s\nrust.dir=%s\napp.experimental=true\napp.disable_signing=true\n' \
+            "$ANDROID_HOME" "$(rustup show home)" >> local.properties
+          if [[ -n "$TELEGRAM_API_ID" && -n "$TELEGRAM_API_HASH" ]]; then
+            [[ "$TELEGRAM_API_ID" =~ ^[0-9]+$ ]]
+            [[ "$TELEGRAM_API_HASH" =~ ^[a-fA-F0-9]{32}$ ]]
+            printf '\ntelegram.api_id=%s\ntelegram.api_hash=%s\n' \
+              "$TELEGRAM_API_ID" "$TELEGRAM_API_HASH" >> local.properties
+          elif [[ -n "$TELEGRAM_API_ID" || -n "$TELEGRAM_API_HASH" ]]; then
+            echo 'Both TELEGRAM_API_ID and TELEGRAM_API_HASH must be configured.' >&2
+            exit 1
+          fi
+
+      - name: Build APK
+        env:
+          ABI: ${{ inputs.abi || 'arm64' }}
+        run: |
+          args=()
+          if [[ "$ABI" != all ]]; then
+            args+=("-Pabi=$ABI")
+          fi
+          ./gradlew :app:assembleLatestDebug --no-daemon --stacktrace "${args[@]}"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-debug-apk
+          path: app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 14
