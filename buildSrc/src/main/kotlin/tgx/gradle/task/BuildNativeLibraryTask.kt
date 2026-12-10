@@ -15,9 +15,6 @@ abstract class BuildNativeLibraryTask : DefaultTask() {
   @get:Internal
   abstract val sdkDir: DirectoryProperty
 
-  @get:Internal
-  abstract val msys2Dir: DirectoryProperty
-
   @get:Input
   abstract val ndkVersion: Property<String>
 

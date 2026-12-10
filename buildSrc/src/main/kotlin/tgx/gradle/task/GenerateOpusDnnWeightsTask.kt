@@ -11,9 +11,6 @@ import javax.inject.Inject
 
 @CacheableTask
 abstract class GenerateOpusDnnWeightsTask : DefaultTask() {
-  @get:Internal
-  abstract val msys2Dir: DirectoryProperty
-
   @get:InputDirectory
   @get:PathSensitive(PathSensitivity.RELATIVE)
   abstract val opusDir: DirectoryProperty
@@ -28,12 +25,8 @@ abstract class GenerateOpusDnnWeightsTask : DefaultTask() {
   fun generate() {
     val opus = requireDir(opusDir.get().asFile)
     val output = validateDir(outputDir.get().asFile)
-    val (compiler, writer) = if (isWindowsHost()) {
-      requireFile(msys2Dir.get().asFile.resolve("ucrt64/bin/gcc.exe")).absolutePath to
-        temporaryDir.resolve("write_lpcnet_weights.exe")
-    } else {
-      "cc" to temporaryDir.resolve("write_lpcnet_weights")
-    }
+    val compiler = "cc"
+    val writer = temporaryDir.resolve("write_lpcnet_weights")
     exec.exec {
       commandLine(
         compiler,

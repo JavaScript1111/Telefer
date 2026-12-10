@@ -15,13 +15,11 @@
 package tgx.gradle.task
 
 import com.android.build.api.dsl.SdkComponents
-import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFile
 import org.gradle.api.internal.GeneratedSubclasses
 import org.gradle.api.logging.Logging
 import org.gradle.api.provider.Provider
 import tgx.gradle.fatal
-import tgx.gradle.requireDir
 import tgx.gradle.requireFile
 import java.io.File
 import java.io.Writer
@@ -29,9 +27,6 @@ import java.nio.file.CopyOption
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.*
-
-fun isWindowsHost(): Boolean =
-  System.getProperty("os.name").startsWith("Windows")
 
 fun writeTextToFile(file: File, mkdirs: Boolean = true, block: () -> String) {
   writeToFileImpl(file, mkdirs) { outFile ->
@@ -214,91 +209,19 @@ fun String.unwrapDoubleQuotes(): String {
 
 fun String.wrapInDoubleQuotes(): String = "\"$this\""
 
-fun String.fixNewLines(): String =
-  if (isWindowsHost()) {
-    this.replace("\r\n", "\n")
-  } else {
-    this
-  }
+fun String.fixNewLines(): String = replace("\r\n", "\n")
 
-fun validateMsys2Dir(dir: File): File =
-  requireDir(dir.resolve("usr/bin")).also { bin ->
-    requireFile(bin.resolve("msys-2.0.dll"))
-  }
+fun resolveBinary(name: String): String = name
 
-fun msys2Directory(dir: String): File? =
-  if (isWindowsHost()) {
-    if (dir.isEmpty()) {
-      fatal("msys2.dir is not set")
-    }
-    if (dir.any(Char::isWhitespace)) {
-      fatal("msys2.dir contains whitespace: $dir")
-    }
-    File(dir).also { msys2 ->
-      validateMsys2Dir(msys2)
-    }
-  } else {
-    null
-  }
+fun resolveScript(file: File): Array<String> = arrayOf(requireFile(file).absolutePath)
 
-fun msys2Path(dir: DirectoryProperty): String? =
-  if (isWindowsHost()) {
-    requireDir(dir.get().asFile.resolve("usr/bin")).absolutePath
-  } else {
-    null
-  }
+fun File.toPosixPath(): String = absolutePath
 
-private fun msys2Binary(name: String, msys2: DirectoryProperty): String =
-  requireFile(msys2.get().asFile.resolve("usr/bin/$name.exe")).absolutePath
-
-fun resolveBinary(name: String, msys2: DirectoryProperty): String =
-  if (isWindowsHost()) {
-    msys2Binary(name, msys2)
-  } else {
-    name
-  }
-
-fun resolveScript(file: File, msys2: DirectoryProperty): Array<String> =
-  if (isWindowsHost()) {
-    arrayOf(
-      msys2Binary("bash", msys2),
-      requireFile(file).toPosixPath()
-    )
-  } else {
-    arrayOf(requireFile(file).toPosixPath())
-  }
-
-private fun String.toPosixPath(): String =
-  if (length >= 2 && this[1] == ':') {
-    "/${this[0].lowercaseChar()}${substring(2).replace('\\', '/')}"
-  } else {
-    replace('\\', '/')
-  }
-
-fun File.toPosixPath(): String =
-  if (isWindowsHost()) {
-    absolutePath.toPosixPath()
-  } else {
-    absolutePath
-  }
-
-fun File.resolveNdkBinary(path: String): File =
-  if (isWindowsHost()) {
-    resolve("${path}.exe")
-  } else {
-    resolve(path)
-  }
+fun File.resolveNdkBinary(path: String): File = resolve(path)
 
 fun SdkComponents.resolveBuildToolsBinary(buildToolsVersion: String, name: String): Provider<RegularFile> =
-  this.sdkDirectory.map {
-    it.file("build-tools/$buildToolsVersion/$name${if (isWindowsHost()) ".exe" else ""}")
-  }
+  this.sdkDirectory.map { it.file("build-tools/$buildToolsVersion/$name") }
 
-val PATH =
-  if (isWindowsHost())
-    "Path"
-  else
-    "PATH"
+const val PATH = "PATH"
 
-fun Any.className(): String =
-  GeneratedSubclasses.unpackType(this).simpleName
+fun Any.className(): String = GeneratedSubclasses.unpackType(this).simpleName

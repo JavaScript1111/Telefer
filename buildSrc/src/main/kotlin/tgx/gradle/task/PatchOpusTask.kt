@@ -36,9 +36,6 @@ private val MODEL_FILES = listOf(
 @CacheableTask
 abstract class PatchOpusTask : DefaultTask() {
   @get:Internal
-  abstract val msys2Dir: DirectoryProperty
-
-  @get:Internal
   abstract val inputDir: DirectoryProperty
 
   @get:InputFiles
@@ -160,7 +157,7 @@ abstract class PatchOpusTask : DefaultTask() {
     val out = ByteArrayOutputStream()
     exec.exec {
       commandLine(
-        resolveBinary("perl", msys2Dir),
+        resolveBinary("perl"),
         converter.toPosixPath(),
         input.toPosixPath()
       )

@@ -193,7 +193,6 @@ val patchOpusTask = tasks.register<PatchOpusTask>(
 ) {
   group = "Setup"
   description = "Creates a patched copy of opus"
-  msys2Dir.set(msys2Directory(config.msys2Dir))
   inputDir.set(layout.projectDirectory.dir(
     "jni/third_party/opus"
   ))
@@ -218,7 +217,6 @@ val generateOpusDnnWeightsTask = tasks.register<GenerateOpusDnnWeightsTask>(
 ) {
   group = "Setup"
   description = "Generates the weights of DRED and deep PLC of opus for calls"
-  msys2Dir.set(msys2Directory(config.msys2Dir))
   opusDir.set(patchOpusTask.flatMap { it.outputDir })
   outputDir.set(layout.buildDirectory.dir(
     "generated/tgx/opus-dnn-weights"
@@ -250,7 +248,6 @@ val buildLibvpxTasks = Sdk.VARIANTS.values.filter {
       description = "Builds libvpx for ${sdkVariant.flavor} flavor, abi: $abiFilter"
       // System
       sdkDir.set(File(config.sdkDir))
-      msys2Dir.set(msys2Directory(config.msys2Dir))
       ndkVersion.set(android.ndkVersion)
       hostTag.set(findHostTag())
       // Input
@@ -298,7 +295,6 @@ val buildTlottieTasks = Sdk.VARIANTS.values.filter {
       description = "Builds tlottie for ${sdkVariant.flavor} flavor, abi: $abiFilter"
       // System
       sdkDir.set(File(config.sdkDir))
-      msys2Dir.set(msys2Directory(config.msys2Dir))
       ndkVersion.set(android.ndkVersion)
       hostTag.set(findHostTag())
       rustDir.set(File(config.rustDir))
@@ -317,10 +313,7 @@ val buildTlottieTasks = Sdk.VARIANTS.values.filter {
       })
       sdkFlavor.set(sdkVariant.flavor)
       abi.set(abiFilter)
-      // Branch protection builds core and alloc, and a build script of their dependencies is a
-      // program of the host, which Rust for Windows links only with Visual Studio
-      val isProtected = sdkVariant.usesBranchProtection && abiFilter == "arm64-v8a" &&
-        !hostTag.get().startsWith("windows")
+      val isProtected = sdkVariant.usesBranchProtection && abiFilter == "arm64-v8a"
       branchProtection.set(isProtected)
       val profileName = if (isProtected) "$abiFilter-protected" else abiFilter
       val profileFile = layout.projectDirectory.file("jni/tlottie/${profileName}.profdata")
@@ -359,7 +352,6 @@ val buildFfmpegTasks = Sdk.VARIANTS.values.filter {
       description = "Builds FFmpeg for ${sdkVariant.flavor} flavor, abi: $abiFilter"
       // System
       sdkDir.set(File(config.sdkDir))
-      msys2Dir.set(msys2Directory(config.msys2Dir))
       ndkVersion.set(android.ndkVersion)
       hostTag.set(findHostTag())
       // Input
@@ -460,7 +452,6 @@ android {
     buildConfigString("DOWNLOAD_URL", config.appDownloadUrl)
     buildConfigString("GOOGLE_PLAY_URL", config.googlePlayUrl)
     buildConfigString("GALAXY_STORE_URL", config.galaxyStoreUrl)
-    buildConfigString("HUAWEI_APPGALLERY_URL", config.huaweiAppGalleryUrl)
     buildConfigString("AMAZON_APPSTORE_URL", config.amazonAppStoreUrl)
 
     buildConfigString("TGX_EXTENSION", config.extension)
@@ -641,7 +632,6 @@ android {
 
         val selectedMinSdk = maxOf(
           variant.minSdk,
-          Config.MIN_SDK_VERSION_HUAWEI.takeIf { config.isHuaweiBuild } ?: 0,
           ndkMinSdkVersion
         )
         minSdk = selectedMinSdk
@@ -1314,8 +1304,5 @@ dependencies {
 if (!config.isExperimentalBuild) {
   if (customGoogleServices == null) {
     apply(plugin = libs.plugins.google.services.get().pluginId)
-  }
-  if (config.isHuaweiBuild) {
-    apply(plugin = libs.huawei.agconnect.get().group)
   }
 }
