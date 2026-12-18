@@ -88,6 +88,7 @@ jobs:
           fi
 
       - name: Build APK
+        id: build-apk
         env:
           ABI: ${{ inputs.abi || 'arm64' }}
         run: |
@@ -98,8 +99,37 @@ jobs:
           set -o pipefail
           ./gradlew :app:assembleLatestDebug --no-daemon --stacktrace "${args[@]}" 2>&1 | tee gradle-build.log
 
+      - name: Verify APK locales
+        run: |
+          filter=$(grep -v '^$' app/build/generated/tgx/locales/filter.txt | sort | tr '\n' ' ')
+          echo "localeFilters: $filter"
+          if [[ "$filter" != "en ru " ]]; then
+            echo "::error title=Unexpected locale filter::expected 'en ru', got '$filter'"
+            exit 1
+          fi
+          bad_dirs=$(ls app/build/generated/tgx/locales/res 2>/dev/null | grep -vxE 'values-ru' || true)
+          if [[ -n "$bad_dirs" ]]; then
+            echo "::error title=Unexpected generated locale folders::$bad_dirs"
+            exit 1
+          fi
+          apk=$(find app/build/outputs/apk -name '*.apk' -print -quit)
+          aapt2="$ANDROID_HOME/build-tools/$(sed -n 's/^version.build_tools=//p' version.properties)/aapt2"
+          configs=$("$aapt2" dump configurations "$apk" 2>/dev/null || true)
+          {
+            echo '### APK arsc configurations'
+            echo '```'
+            echo "$configs"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          bad_locales=$(grep -xE '[a-z]{2,3}(-r[A-Z]{2})?' <<<"$configs" | grep -vxE 'en|ru' || true)
+          if [[ -n "$bad_locales" ]]; then
+            echo "::error title=Unexpected locales in APK::$bad_locales"
+            exit 1
+          fi
+          echo "Locale verification passed: en + ru only"
+
       - name: Report Gradle failure
-        if: failure()
+        if: failure() && steps.build-apk.outcome == 'failure'
         run: |
           {
             echo '### Gradle failure output (tail)'
