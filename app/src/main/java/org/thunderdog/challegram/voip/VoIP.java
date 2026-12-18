@@ -393,7 +393,6 @@ public class VoIP {
   }
 
   public static void initialize (Context context) {
-    Flavor.initializeWebRTC(context);
     int bufferSize = getNativeBufferSize(context);
   }
 
