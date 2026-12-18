@@ -95,7 +95,22 @@ jobs:
           if [[ "$ABI" != all ]]; then
             args+=("-Pabi=$ABI")
           fi
-          ./gradlew :app:assembleLatestDebug --no-daemon --stacktrace "${args[@]}"
+          set -o pipefail
+          ./gradlew :app:assembleLatestDebug --no-daemon --stacktrace "${args[@]}" 2>&1 | tee gradle-build.log
+
+      - name: Report Gradle failure
+        if: failure()
+        run: |
+          {
+            echo '### Gradle failure output (tail)'
+            echo '```'
+            if [[ -f gradle-build.log ]]; then
+              tail -n 200 gradle-build.log
+            else
+              echo 'gradle-build.log was not created'
+            fi
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
