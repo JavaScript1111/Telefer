@@ -198,6 +198,7 @@ public class AppUpdater implements
       BuildConfig.DOWNLOAD_URL,
       BuildConfig.GOOGLE_PLAY_URL,
       BuildConfig.GALAXY_STORE_URL,
+      null, // Huawei AppGallery support was removed
       BuildConfig.AMAZON_APPSTORE_URL
     );
   }
