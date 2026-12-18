@@ -18,11 +18,6 @@
 	url = https://github.com/lz4/lz4
 	shallow = true
 	branch = dev
-[submodule "androidx-media"]
-	path = app/thirdparty/androidx-media/legacy
-	url = https://github.com/androidx/media
-	shallow = true
-	branch = release
 [submodule "flac"]
 	path = app/jni/third_party/flac
 	url = https://github.com/xiph/flac
@@ -83,48 +78,8 @@
 	url = https://github.com/TGX-Android/X-Android
 	shallow = true
 	branch = main
-[submodule "libsrtp"]
-	path = app/jni/tgvoip/third_party/libsrtp
-	url = https://github.com/cisco/libsrtp
-	shallow = true
-	branch = main
-[submodule "openh264"]
-	path = app/jni/tgvoip/third_party/openh264
-	url = https://github.com/cisco/openh264
-	shallow = true
-	branch = openh264v2.7.0
-[submodule "abseil"]
-	path = app/jni/tgvoip/third_party/abseil-cpp
-	url = https://github.com/abseil/abseil-cpp
-	shallow = true
-	branch = lts_2024_01_16
-[submodule "webrtc"]
-	path = app/jni/tgvoip/third_party/webrtc
-	url = https://github.com/TGX-Android/webrtc
-	shallow = true
-	branch = production
-[submodule "tgcalls"]
-	path = app/jni/tgvoip/third_party/tgcalls
-	url = https://github.com/TGX-Android/tgcalls
-	shallow = true
-	branch = production
-[submodule "rnnoise"]
-	path = app/jni/tgvoip/third_party/rnnoise
-	url = https://github.com/xiph/rnnoise
-	shallow = true
-	branch = main
-[submodule "rtc_third_party"]
-	path = app/jni/tgvoip/third_party/webrtc_deps/third_party
-	url = https://chromium.googlesource.com/chromium/src/third_party
-	shallow = true
-	branch = main
 [submodule "thirdparty/androidx-media/latest"]
 	path = app/thirdparty/androidx-media/latest
-	url = https://github.com/androidx/media
-	shallow = true
-	branch = release
-[submodule "thirdparty/androidx-media/lollipop"]
-	path = app/thirdparty/androidx-media/lollipop
 	url = https://github.com/androidx/media
 	shallow = true
 	branch = release

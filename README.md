@@ -67,7 +67,7 @@ SDK, NDK, CMake and Rust versions are read from `version.properties`; these vers
 <details>
 <summary>Reference of commands for building and maintenance</summary>
 
-`-Pabi` limits native libraries to given ABIs, separated by commas: `arm64`, `arm32`, `x64` or `x86`. Without it, all ABIs are built. `Latest` in task names can be replaced with another flavor.
+`-Pabi` limits native libraries to given ABIs, separated by commas: `arm64`, `arm32`, `x64` or `x86`. Without it, all ABIs are built.
 
 #### Building
 
@@ -86,12 +86,7 @@ Build and install debug build on connected device:
 ./gradlew :app:installLatestDebug -Pabi=arm64
 ```
 
-Build `legacy` flavor for Android 4.x, which requires older NDK:
-```shell
-./gradlew :app:assembleLegacyDebug -PuseLegacyNdk=true -Pabi=arm32
-```
-
-Build libvpx, FFmpeg and tlottie for all flavors and ABIs, add `-PuseLegacyNdk=true` for `legacy` flavor:
+Build libvpx, FFmpeg and tlottie for all ABIs:
 ```shell
 ./gradlew :app:buildLibvpx
 ./gradlew :app:buildFfmpeg

@@ -212,17 +212,6 @@ val patchOpusTask = tasks.register<PatchOpusTask>(
   dependsOn(validateGitSetupTask)
 }
 
-val generateOpusDnnWeightsTask = tasks.register<GenerateOpusDnnWeightsTask>(
-  "generateOpusDnnWeights"
-) {
-  group = "Setup"
-  description = "Generates the weights of DRED and deep PLC of opus for calls"
-  opusDir.set(patchOpusTask.flatMap { it.outputDir })
-  outputDir.set(layout.buildDirectory.dir(
-    "generated/tgx/opus-dnn-weights"
-  ))
-}
-
 val deflatePrismaGrammarsTask = tasks.register<DeflateFileTask>(
   "deflatePrismaGrammars"
 ) {
@@ -550,22 +539,6 @@ android {
     buildConfigString("OPENSSL_COMMIT", openSslGit.commitHashShort)
     buildConfigString("OPENSSL_COMMIT_URL", openSslGit.commitUrl)
 
-    // WebRTC version
-
-    val webrtcGit = providers.of(GitInformationSource::class) {
-      parameters.module = layout.projectDirectory.dir("jni/tgvoip/third_party/webrtc")
-    }.get()
-    buildConfigString("WEBRTC_COMMIT", webrtcGit.commitHashShort)
-    buildConfigString("WEBRTC_COMMIT_URL", webrtcGit.commitUrl)
-
-    // tgcalls version
-
-    val tgcallsGit = providers.of(GitInformationSource::class) {
-      parameters.module = layout.projectDirectory.dir("jni/tgvoip/third_party/tgcalls")
-    }.get()
-    buildConfigString("TGCALLS_COMMIT", tgcallsGit.commitHashShort)
-    buildConfigString("TGCALLS_COMMIT_URL", tgcallsGit.commitUrl)
-
     // FFmpeg version
 
     val ffmpegGit = providers.of(GitInformationSource::class) {
@@ -624,11 +597,14 @@ android {
         dimension = "SDK"
         isDefault = sdkIndex == Sdk.LATEST
 
-        Sdk.VARIANTS.forEach { (subSdkIndex, subVariant) ->
-          buildConfigBool("${subVariant.flavor.uppercase()}_FLAVOR", sdkIndex == subSdkIndex)
+        // Keep all legacy flavor flags defined (always false except the current
+        // flavor) because app code references BuildConfig.LEGACY_FLAVOR etc.
+        listOf("legacy", "lollipop", "marshmallow", "nop", "qrs", "latest").forEach { flavorName ->
+          buildConfigBool("${flavorName.uppercase()}_FLAVOR", flavorName == variant.flavor)
         }
 
-        buildConfigBool("CALLS_AVAILABLE", !variant.isLegacy)
+        // The tgvoip/webrtc calls stack is removed: never advertise call support
+        buildConfigBool("CALLS_AVAILABLE", false)
 
         val selectedMinSdk = maxOf(
           variant.minSdk,
@@ -639,7 +615,7 @@ android {
           proguardFile("proguard-r8-bug-android-4.x-workaround.pro")
         }
 
-        if (selectedMinSdk > Sdk.VARIANTS[Sdk.LEGACY]!!.minSdk) {
+        if (selectedMinSdk > Config.MIN_SDK_VERSION) {
           lint {
             disable += "ObsoleteSdkInt"
           }
@@ -656,9 +632,6 @@ android {
         )
         externalNativeBuild.cmake {
           targets += "tgxjni"
-          if (!variant.isLegacy) {
-            targets += "tgcallsjni"
-          }
           arguments(
             "-DANDROID_PLATFORM=android-${selectedMinSdk}",
             "-DANDROID_MIN_SDK_VERSION=${selectedMinSdk}",
@@ -766,14 +739,6 @@ android {
       if (!config.isExperimentalBuild) {
         variant.lifecycleTasks.registerPreBuild(validateApiTokens)
       }
-      variant.sources.res?.addGeneratedSourceDirectory(
-        fetchLocalizedStrings, FetchLocalizedStringsTask::resOutputDir
-      )
-      variant.androidResources.localeFilters.addAll(
-        fetchLocalizedStrings.flatMap { it.localeFiltersOutputFile }.map { file ->
-          file.asFile.readLines().filter { it.isNotBlank() }
-        }
-      )
 
       if (variant.minSdk.apiLevel >= 33) {
         val aapt2 = sdkComponents.resolveBuildToolsBinary(
@@ -866,12 +831,6 @@ android {
           generateEmojiSetsTask, GenerateEmojiSetsTask::kotlinOutputDir
         )
       }
-      if (!sdkVariant.isLegacy) {
-        variant.sources.assets?.addGeneratedSourceDirectory(
-          generateOpusDnnWeightsTask, GenerateOpusDnnWeightsTask::outputDir
-        )
-      }
-
       if (useLegacyPackaging) {
         variant.packaging.dex.useLegacyPackaging = true
         variant.packaging.jniLibs.useLegacyPackaging = true
@@ -881,6 +840,16 @@ android {
     onVariants { variant ->
       val sdkFlavor = variant.productFlavors.first { it.first == "SDK" }.second
       val (sdk, sdkVariant) = Sdk.VARIANTS.entries.first { it.value.flavor == sdkFlavor }
+
+      // Fetch en+ru strings and restrict packaged locales for every variant
+      variant.sources.res?.addGeneratedSourceDirectory(
+        fetchLocalizedStrings, FetchLocalizedStringsTask::resOutputDir
+      )
+      variant.androidResources.localeFilters.addAll(
+        fetchLocalizedStrings.flatMap { it.localeFiltersOutputFile }.map { file ->
+          file.asFile.readLines().filter { it.isNotBlank() }
+        }
+      )
 
       val flavorVersionNameSuffix = StringBuilder().apply {
         if (config.extension != "none") {
@@ -1063,11 +1032,9 @@ dependencies {
     libs.androidx.tracing.lollipop,
     libs.androidx.tracing.latest
   )
-  legacyImplementation(libs.androidx.multidex)
   implementation(project(":extension:${config.extension}"))
   // TDLib: https://github.com/tdlib/td/blob/master/CHANGELOG.md
   implementation(project(":tdlib"))
-  sinceLollipopImplementation(project(":tgcalls"))
   implementation(project(":vkryl:core"))
   implementation(project(":vkryl:leveldb"))
   implementation(project(":vkryl:android"))
@@ -1121,13 +1088,6 @@ dependencies {
     libs.androidx.biometric.legacy,
     libs.androidx.biometric.latest
   )
-  Sdk.VARIANTS.values
-    .filter {
-      "sinceMarshmallowPreQ" in findExtraFolders(it)
-    }
-    .forEach {
-      "${it.flavor}CompileOnly"(project(":stub:fingerprint"))
-    }
   flavorImplementation(
     libs.androidx.palette.legacy,
     libs.androidx.palette.legacy,
@@ -1270,12 +1230,8 @@ dependencies {
   implementation(libs.shortcutbadger) {
     artifact { type = "aar" }
   }
-  // ReLinker: https://github.com/KeepSafe/ReLinker/blob/master/CHANGELOG.md
-  preMarshmallowImplementation(libs.relinker)
   // Konfetti: https://github.com/DanielMartinus/Konfetti/blob/main/README.md
   implementation(libs.konfetti)
-  // Transcoder: https://github.com/natario1/Transcoder/blob/master/docs/_about/changelog.md
-  legacyImplementation(libs.transcoder)
   // https://github.com/mikereedell/sunrisesunsetlib-java
   implementation(libs.sunriseSunsetCalculator)
 

@@ -26,11 +26,10 @@ set(THIRDPARTY_DIR "${PROJECT_SOURCE_DIR}/third_party")
 set(TDLIB_DIR "${TGX_ROOT_DIR}/tdlib")
 set(UTILS_DIR "${THIRDPARTY_DIR}/jni-utils")
 
-if(ANDROID_MIN_SDK_VERSION GREATER_EQUAL 21)
-  set(ENABLE_TGVOIP yes)
-else()
-  set(ENABLE_TGVOIP no)
-endif()
+# The tgvoip/webrtc calls stack has been removed from the project.
+# ENABLE_TGVOIP stays defined (as "no") for BuildOpus.cmake, which gates
+# the opus DRED/deep-PLC weights on it.
+set(ENABLE_TGVOIP no)
 
 # Using webp only if building for 32-bit platform
 #if (${ANDROID_ABI} STREQUAL "armeabi-v7a" OR ${ANDROID_ABI} STREQUAL "x86")
@@ -191,13 +190,6 @@ foreach(FFMPEG_LIB IN LISTS FFMPEG_LIBS)
     message(WARNING "Missing dependency: ${FFMPEG_LIB}. Run :app:buildFfmpeg or Refresh Linked C++ Projects.")
   endif()
 endforeach()
-
-# tgcalls
-if (${ENABLE_TGVOIP})
-  add_subdirectory(
-    "${PROJECT_SOURCE_DIR}/tgvoip"
-  )
-endif()
 
 # == Target ==
 

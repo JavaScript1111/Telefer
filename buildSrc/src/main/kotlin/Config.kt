@@ -267,34 +267,9 @@ object Sdk {
   const val Q_R_S = 4
   const val LATEST = 5
 
+  // Only the "latest" flavor is built: fewer variants = faster configuration
+  // and fewer tasks, and it is the only flavor the CI workflow assembles.
   val VARIANTS = mapOf(
-    Pair(LEGACY, SdkVariant(
-      flavor = "legacy",
-      minSdk = 16,
-      maxSdk = 20
-    )),
-    Pair(LOLLIPOP, SdkVariant(
-      flavor = "lollipop",
-      minSdk = 21,
-      maxSdk = 22
-    )),
-    Pair(MARSHMALLOW, SdkVariant(
-      flavor = "marshmallow",
-      minSdk = 23,
-      maxSdk = 23
-    )),
-    Pair(NOUGAT_OREO_PIE, SdkVariant(
-      flavor = "nop",
-      minSdk = 24,
-      maxSdk = 28,
-      displayName = "nougatOreoPie"
-    )),
-    Pair(Q_R_S, SdkVariant(
-      flavor = "qrs",
-      minSdk = 29,
-      maxSdk = 32,
-      displayName = "QRS"
-    )),
     Pair(LATEST, SdkVariant(
       flavor = "latest",
       minSdk = 33,

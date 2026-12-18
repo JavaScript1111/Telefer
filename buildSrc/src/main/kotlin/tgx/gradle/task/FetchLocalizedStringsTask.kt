@@ -96,8 +96,13 @@ abstract class FetchLocalizedStringsTask : DefaultTask() {
       .url("https://translations.telegram.org/languages/list/${Telegram.LANGUAGE_PACK}")
       .build()
     ).execute().body.string()
+    // Only English (default) and Russian are kept: fewer downloads at build
+    // time and a much smaller APK (localeFilters also strips everything else).
+    val includedLanguageCodes = setOf(defaultLanguageCode, "ru")
     val languageCodes = Json.parseToJsonElement(languageCodesJson).jsonObject["lang_codes"]!!.jsonArray.map {
       it.jsonPrimitive.content
+    }.filter {
+      it in includedLanguageCodes
     }.sortedWith { a, b ->
       (b == defaultLanguageCode).compareTo(a == defaultLanguageCode)
     }
