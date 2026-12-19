@@ -18,4 +18,11 @@
   <string name="auth_err_no_user">Пользователь не найден</string>
   <string name="auth_err_wrong_pass">Неверный пароль</string>
   <string name="auth_err_network">Нет связи с сервером</string>
+
+  <!-- Firebase chat (ChatActivity) -->
+  <string name="chat_title">Общение</string>
+  <string name="chat_hint">Сообщение</string>
+  <string name="chat_logout">Выход</string>
+  <string name="chat_empty">Пока нет сообщений — напишите первым!</string>
+  <string name="chat_err_send">Не удалось отправить сообщение</string>
 </resources>

@@ -30,6 +30,10 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Iterator;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -44,6 +48,27 @@ public final class AuthManager {
   /** error is null on success, otherwise one of: taken, noUser, wrongPass, network */
   public interface Callback {
     void onComplete (@Nullable String error);
+  }
+
+  /** error is null on success, otherwise "network" */
+  public interface MessagesCallback {
+    void onMessages (@Nullable List<Message> messages, @Nullable String error);
+  }
+
+  public static final class Message {
+    public final String id;
+    public final String username;
+    public final String name;
+    public final String text;
+    public final long time;
+
+    public Message (String id, String username, String name, String text, long time) {
+      this.id = id;
+      this.username = username;
+      this.name = name;
+      this.text = text;
+      this.time = time;
+    }
   }
 
   private static final String PREFS = "telefer_auth";
@@ -122,6 +147,72 @@ public final class AuthManager {
       final String result = error;
       MAIN.post(() -> callback.onComplete(result));
     });
+  }
+
+  public static void logout (Context context) {
+    prefs(context).edit().clear().apply();
+  }
+
+  // Chat messages, stored under /messages in the same database
+
+  public static void fetchMessages (MessagesCallback callback) {
+    EXECUTOR.execute(() -> {
+      List<Message> messages = null;
+      String error = null;
+      try {
+        String body = request(DB_URL + "/messages.json?limitToLast=100", "GET", null);
+        messages = parseMessages(body);
+      } catch (Exception e) {
+        error = "network";
+      }
+      final List<Message> result = messages;
+      final String err = error;
+      MAIN.post(() -> callback.onMessages(err == null ? result : null, err));
+    });
+  }
+
+  public static void sendMessage (Context context, String text, Callback callback) {
+    final Context appContext = context.getApplicationContext();
+    EXECUTOR.execute(() -> {
+      String error = null;
+      try {
+        JSONObject message = new JSONObject();
+        message.put("u", username(appContext));
+        message.put("n", displayName(appContext));
+        message.put("t", text);
+        message.put("ts", System.currentTimeMillis());
+        request(DB_URL + "/messages.json", "POST", message.toString());
+      } catch (Exception e) {
+        error = "network";
+      }
+      final String result = error;
+      MAIN.post(() -> callback.onComplete(result));
+    });
+  }
+
+  private static List<Message> parseMessages (String body) throws Exception {
+    List<Message> messages = new ArrayList<>();
+    if (body == null || body.trim().isEmpty() || "null".equals(body.trim())) {
+      return messages;
+    }
+    JSONObject root = new JSONObject(body);
+    Iterator<String> keys = root.keys();
+    while (keys.hasNext()) {
+      String id = keys.next();
+      JSONObject item = root.optJSONObject(id);
+      if (item == null) {
+        continue;
+      }
+      messages.add(new Message(
+        id,
+        item.optString("u", ""),
+        item.optString("n", ""),
+        item.optString("t", ""),
+        item.optLong("ts", 0)
+      ));
+    }
+    messages.sort(Comparator.comparingLong((Message m) -> m.time).thenComparing(m -> m.id));
+    return messages;
   }
 
   private static void saveSession (Context context, String username, String name) {

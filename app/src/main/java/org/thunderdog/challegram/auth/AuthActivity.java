@@ -24,7 +24,6 @@ import android.widget.TextView;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
-import org.thunderdog.challegram.MainActivity;
 import org.thunderdog.challegram.R;
 
 import java.util.Locale;
@@ -52,7 +51,7 @@ public class AuthActivity extends Activity {
   protected void onCreate (Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
     if (AuthManager.isLoggedIn(this)) {
-      openMain();
+      openChat();
       return;
     }
     setContentView(R.layout.activity_auth);
@@ -136,7 +135,7 @@ public class AuthActivity extends Activity {
       busy = false;
       submitView.setEnabled(true);
       if (error == null) {
-        openMain();
+        openChat();
         return;
       }
       clearStatus();
@@ -174,8 +173,8 @@ public class AuthActivity extends Activity {
     statusView.setVisibility(View.GONE);
   }
 
-  private void openMain () {
-    startActivity(new Intent(this, MainActivity.class));
+  private void openChat () {
+    startActivity(new Intent(this, ChatActivity.class));
     finish();
   }
 }

@@ -6135,4 +6135,11 @@
   <string name="auth_err_wrong_pass">Wrong password</string>
   <string name="auth_err_network">Cannot reach the server</string>
 
+  <!-- Firebase chat (ChatActivity) -->
+  <string name="chat_title">Chat</string>
+  <string name="chat_hint">Message</string>
+  <string name="chat_logout">Sign out</string>
+  <string name="chat_empty">No messages yet — send the first one!</string>
+  <string name="chat_err_send">Failed to send the message</string>
+
 </resources>

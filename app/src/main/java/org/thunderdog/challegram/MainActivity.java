@@ -36,6 +36,8 @@ import androidx.annotation.Nullable;
 import androidx.collection.SparseArrayCompat;
 
 import org.drinkless.tdlib.TdApi;
+import org.thunderdog.challegram.auth.AuthActivity;
+import org.thunderdog.challegram.auth.AuthManager;
 import org.thunderdog.challegram.config.Config;
 import org.thunderdog.challegram.core.Lang;
 import org.thunderdog.challegram.data.TD;
@@ -134,6 +136,12 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
     super.onCreate(savedInstanceState);
 
     Log.i("MainActivity.onCreate");
+
+    if (!AuthManager.isLoggedIn(this)) {
+      startActivity(new Intent(this, AuthActivity.class));
+      finish();
+      return;
+    }
 
     handler = new Handler(Looper.getMainLooper());
 
