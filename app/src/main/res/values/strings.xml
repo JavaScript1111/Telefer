@@ -6142,4 +6142,12 @@
   <string name="chat_empty">No messages yet — send the first one!</string>
   <string name="chat_err_send">Failed to send the message</string>
 
+  <!-- Firebase messenger screens -->
+  <string name="dialog_title">Chats</string>
+  <string name="dialog_search_btn">Search</string>
+  <string name="dialog_empty">No chats yet — find someone with search!</string>
+  <string name="dialog_new_title">New chat</string>
+  <string name="dialog_search_hint">Name or @username</string>
+  <string name="search_empty">Nobody found</string>
+
 </resources>

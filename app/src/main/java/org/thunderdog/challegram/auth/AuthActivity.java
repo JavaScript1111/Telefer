@@ -51,7 +51,7 @@ public class AuthActivity extends Activity {
   protected void onCreate (Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
     if (AuthManager.isLoggedIn(this)) {
-      openChat();
+      openDialogs();
       return;
     }
     setContentView(R.layout.activity_auth);
@@ -135,7 +135,7 @@ public class AuthActivity extends Activity {
       busy = false;
       submitView.setEnabled(true);
       if (error == null) {
-        openChat();
+        openDialogs();
         return;
       }
       clearStatus();
@@ -173,8 +173,8 @@ public class AuthActivity extends Activity {
     statusView.setVisibility(View.GONE);
   }
 
-  private void openChat () {
-    startActivity(new Intent(this, ChatActivity.class));
+  private void openDialogs () {
+    startActivity(new Intent(this, DialogsActivity.class));
     finish();
   }
 }

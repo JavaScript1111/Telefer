@@ -38,20 +38,35 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * A simple group chat stored in the project's Firebase Realtime Database.
- * Messages are refreshed by polling every couple of seconds.
+ * A private conversation stored in the project's Firebase Realtime Database
+ * under /messages/&lt;dialogId&gt;. Messages are refreshed by polling.
  */
 public class ChatActivity extends Activity {
   private static final long POLL_INTERVAL_MS = 2_000;
+
+  private static final String EXTRA_DIALOG_ID = "dialogId";
+  private static final String EXTRA_TITLE = "title";
+  private static final String EXTRA_PEER = "peer";
+
+  public static void open (Activity activity, String dialogId, String title, String peer) {
+    Intent intent = new Intent(activity, ChatActivity.class);
+    intent.putExtra(EXTRA_DIALOG_ID, dialogId);
+    intent.putExtra(EXTRA_TITLE, title);
+    intent.putExtra(EXTRA_PEER, peer);
+    activity.startActivity(intent);
+  }
 
   private final Handler handler = new Handler(Looper.getMainLooper());
   private boolean polling;
   private boolean loading;
   private boolean sending;
 
+  private String dialogId;
+  private String peerUsername;
+  private String peerTitle;
+
   private RecyclerView list;
   private TextView emptyView;
-  private TextView usernameView;
   private EditText input;
   private MessageAdapter adapter;
 
@@ -73,26 +88,35 @@ public class ChatActivity extends Activity {
       finish();
       return;
     }
+    dialogId = getIntent().getStringExtra(EXTRA_DIALOG_ID);
+    peerUsername = getIntent().getStringExtra(EXTRA_PEER);
+    peerTitle = getIntent().getStringExtra(EXTRA_TITLE);
+    if (TextUtils.isEmpty(dialogId)) {
+      startActivity(new Intent(this, DialogsActivity.class));
+      finish();
+      return;
+    }
+    if (TextUtils.isEmpty(peerTitle)) {
+      peerTitle = !TextUtils.isEmpty(peerUsername) ? "@" + peerUsername : dialogId;
+    }
+
     setContentView(R.layout.activity_chat);
 
     list = findViewById(R.id.chatList);
     emptyView = findViewById(R.id.chatEmpty);
-    usernameView = findViewById(R.id.chatUsername);
     input = findViewById(R.id.chatInput);
+    TextView titleView = findViewById(R.id.chatPeerTitle);
+    TextView backView = findViewById(R.id.chatBack);
     TextView sendView = findViewById(R.id.chatSend);
-    TextView logoutView = findViewById(R.id.chatLogout);
+
+    titleView.setText(peerTitle);
+    backView.setOnClickListener(v -> finish());
+    sendView.setOnClickListener(v -> send());
 
     adapter = new MessageAdapter();
     list.setLayoutManager(new LinearLayoutManager(this));
     list.setAdapter(adapter);
 
-    usernameView.setText("@" + AuthManager.username(this));
-    sendView.setOnClickListener(v -> send());
-    logoutView.setOnClickListener(v -> {
-      AuthManager.logout(this);
-      startActivity(new Intent(this, AuthActivity.class));
-      finish();
-    });
     input.setOnEditorActionListener((v, actionId, event) -> {
       if (actionId == EditorInfo.IME_ACTION_SEND) {
         send();
@@ -100,6 +124,10 @@ public class ChatActivity extends Activity {
       }
       return false;
     });
+
+    if (!TextUtils.isEmpty(peerUsername)) {
+      AuthManager.ensureDialogAsync(this, dialogId, peerUsername, peerTitle);
+    }
   }
 
   @Override
@@ -121,7 +149,7 @@ public class ChatActivity extends Activity {
       return;
     }
     loading = true;
-    AuthManager.fetchMessages((messages, error) -> {
+    AuthManager.fetchMessages(dialogId, (messages, error) -> {
       loading = false;
       if (isFinishing() || isDestroyed() || messages == null) {
         return;
@@ -140,7 +168,7 @@ public class ChatActivity extends Activity {
       return;
     }
     sending = true;
-    AuthManager.sendMessage(this, text, error -> {
+    AuthManager.sendMessage(this, dialogId, peerUsername, peerTitle, text, error -> {
       sending = false;
       if (isFinishing() || isDestroyed()) {
         return;
@@ -188,7 +216,7 @@ public class ChatActivity extends Activity {
       if (selfUsername == null) {
         selfUsername = AuthManager.username(ChatActivity.this);
       }
-      boolean own = message.username.equals(selfUsername);
+      boolean own = message.username != null && message.username.equals(selfUsername);
       holder.bubble.setBackgroundResource(own ? R.drawable.msg_bubble_own : R.drawable.msg_bubble_other);
       ViewGroup.LayoutParams lp = holder.bubble.getLayoutParams();
       if (lp instanceof android.widget.LinearLayout.LayoutParams) {

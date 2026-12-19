@@ -25,4 +25,12 @@
   <string name="chat_logout">Выход</string>
   <string name="chat_empty">Пока нет сообщений — напишите первым!</string>
   <string name="chat_err_send">Не удалось отправить сообщение</string>
+
+  <!-- Firebase messenger screens -->
+  <string name="dialog_title">Чаты</string>
+  <string name="dialog_search_btn">Поиск</string>
+  <string name="dialog_empty">Пока нет чатов — найдите кого-нибудь через поиск!</string>
+  <string name="dialog_new_title">Новый чат</string>
+  <string name="dialog_search_hint">Имя или @юзернейм</string>
+  <string name="search_empty">Никого не найдено</string>
 </resources>

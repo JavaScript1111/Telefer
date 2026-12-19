@@ -383,6 +383,15 @@
       android:windowSoftInputMode="adjustResize" />
 
     <activity
+      android:name=".auth.DialogsActivity"
+      android:exported="false" />
+
+    <activity
+      android:name=".auth.SearchActivity"
+      android:exported="false"
+      android:windowSoftInputMode="adjustResize" />
+
+    <activity
       android:name=".MainActivity"
       android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|locale|layoutDirection|uiMode"
       android:launchMode="singleTask"

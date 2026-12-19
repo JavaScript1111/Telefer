@@ -71,6 +71,47 @@ public final class AuthManager {
     }
   }
 
+  /** error is null on success, otherwise "network" */
+  public interface DialogsCallback {
+    void onDialogs (@Nullable List<Dialog> dialogs, @Nullable String error);
+  }
+
+  /** error is null on success, otherwise "network" */
+  public interface UsersCallback {
+    void onUsers (@Nullable List<User> users, @Nullable String error);
+  }
+
+  public static final class Dialog {
+    public final String id;
+    public final String title;
+    public final String lastMessage;
+    public final String peer;
+    public final long time;
+
+    public Dialog (String id, String title, String lastMessage, String peer, long time) {
+      this.id = id;
+      this.title = title;
+      this.lastMessage = lastMessage;
+      this.peer = peer;
+      this.time = time;
+    }
+  }
+
+  public static final class User {
+    public final String username;
+    public final String name;
+
+    public User (String username, String name) {
+      this.username = username;
+      this.name = name;
+    }
+  }
+
+  /** Deterministic id of a private dialog between two usernames. */
+  public static String privateDialogId (String a, String b) {
+    return a.compareTo(b) <= 0 ? "dm_" + a + "_" + b : "dm_" + b + "_" + a;
+  }
+
   private static final String PREFS = "telefer_auth";
   private static final String KEY_LOGGED_IN = "loggedIn";
   private static final String KEY_USERNAME = "username";
@@ -155,12 +196,12 @@ public final class AuthManager {
 
   // Chat messages, stored under /messages in the same database
 
-  public static void fetchMessages (MessagesCallback callback) {
+  public static void fetchMessages (String dialogId, MessagesCallback callback) {
     EXECUTOR.execute(() -> {
       List<Message> messages = null;
       String error = null;
       try {
-        String body = request(DB_URL + "/messages.json?limitToLast=100", "GET", null);
+        String body = request(DB_URL + "/messages/" + dialogId + ".json?limitToLast=100", "GET", null);
         messages = parseMessages(body);
       } catch (Exception e) {
         error = "network";
@@ -171,23 +212,104 @@ public final class AuthManager {
     });
   }
 
-  public static void sendMessage (Context context, String text, Callback callback) {
+  public static void fetchDialogs (Context context, DialogsCallback callback) {
+    final Context appContext = context.getApplicationContext();
+    EXECUTOR.execute(() -> {
+      List<Dialog> dialogs = null;
+      String error = null;
+      try {
+        String me = username(appContext);
+        if (me == null) {
+          dialogs = new ArrayList<>();
+        } else {
+          String body = request(DB_URL + "/userDialogs/" + me + ".json", "GET", null);
+          dialogs = parseDialogs(body);
+        }
+      } catch (Exception e) {
+        error = "network";
+      }
+      final List<Dialog> result = dialogs;
+      final String err = error;
+      MAIN.post(() -> callback.onDialogs(err == null ? result : null, err));
+    });
+  }
+
+  public static void fetchUsers (UsersCallback callback) {
+    EXECUTOR.execute(() -> {
+      List<User> users = null;
+      String error = null;
+      try {
+        String body = request(DB_URL + "/users.json", "GET", null);
+        users = parseUsers(body);
+      } catch (Exception e) {
+        error = "network";
+      }
+      final List<User> result = users;
+      final String err = error;
+      MAIN.post(() -> callback.onUsers(err == null ? result : null, err));
+    });
+  }
+
+  /** Makes sure both sides have an inbox entry for the dialog. Best effort. */
+  public static void ensureDialogAsync (Context context, String dialogId, String peerUsername, String peerTitle) {
+    final Context appContext = context.getApplicationContext();
+    EXECUTOR.execute(() -> {
+      try {
+        String me = username(appContext);
+        String myName = displayName(appContext);
+        if (me == null || peerUsername == null) {
+          return;
+        }
+        String mine = request(DB_URL + "/userDialogs/" + me + "/" + dialogId + ".json", "GET", null);
+        if (mine == null || "null".equals(mine.trim())) {
+          putInbox(me, dialogId, peerTitle, "", 0, peerUsername);
+        }
+        String theirs = request(DB_URL + "/userDialogs/" + peerUsername + "/" + dialogId + ".json", "GET", null);
+        if (theirs == null || "null".equals(theirs.trim())) {
+          putInbox(peerUsername, dialogId, myName != null ? myName : me, "", 0, me);
+        }
+      } catch (Exception ignored) {
+        // best effort: the inbox is refreshed again on the next message
+      }
+    });
+  }
+
+  public static void sendMessage (Context context, String dialogId, String peerUsername, String peerTitle, String text, Callback callback) {
     final Context appContext = context.getApplicationContext();
     EXECUTOR.execute(() -> {
       String error = null;
       try {
+        String me = username(appContext);
+        String myName = displayName(appContext);
+        long ts = System.currentTimeMillis();
         JSONObject message = new JSONObject();
-        message.put("u", username(appContext));
-        message.put("n", displayName(appContext));
+        message.put("u", me);
+        message.put("n", myName);
         message.put("t", text);
-        message.put("ts", System.currentTimeMillis());
-        request(DB_URL + "/messages.json", "POST", message.toString());
+        message.put("ts", ts);
+        request(DB_URL + "/messages/" + dialogId + ".json", "POST", message.toString());
+        // Best effort: update the conversation list for both sides.
+        try {
+          putInbox(me, dialogId, peerTitle, text, ts, peerUsername);
+          putInbox(peerUsername, dialogId, myName != null ? myName : me, text, ts, me);
+        } catch (Exception ignored) {
+          // the message itself was delivered
+        }
       } catch (Exception e) {
         error = "network";
       }
       final String result = error;
       MAIN.post(() -> callback.onComplete(result));
     });
+  }
+
+  private static void putInbox (String owner, String dialogId, String title, String last, long ts, String peer) throws Exception {
+    JSONObject entry = new JSONObject();
+    entry.put("title", title);
+    entry.put("last", last);
+    entry.put("ts", ts);
+    entry.put("peer", peer);
+    request(DB_URL + "/userDialogs/" + owner + "/" + dialogId + ".json", "PUT", entry.toString());
   }
 
   private static List<Message> parseMessages (String body) throws Exception {
@@ -213,6 +335,50 @@ public final class AuthManager {
     }
     messages.sort(Comparator.comparingLong((Message m) -> m.time).thenComparing(m -> m.id));
     return messages;
+  }
+
+  private static List<Dialog> parseDialogs (String body) throws Exception {
+    List<Dialog> dialogs = new ArrayList<>();
+    if (body == null || body.trim().isEmpty() || "null".equals(body.trim())) {
+      return dialogs;
+    }
+    JSONObject root = new JSONObject(body);
+    Iterator<String> keys = root.keys();
+    while (keys.hasNext()) {
+      String id = keys.next();
+      JSONObject item = root.optJSONObject(id);
+      if (item == null) {
+        continue;
+      }
+      dialogs.add(new Dialog(
+        id,
+        item.optString("title", ""),
+        item.optString("last", ""),
+        item.optString("peer", ""),
+        item.optLong("ts", 0)
+      ));
+    }
+    dialogs.sort(Comparator.comparingLong((Dialog d) -> d.time).reversed());
+    return dialogs;
+  }
+
+  private static List<User> parseUsers (String body) throws Exception {
+    List<User> users = new ArrayList<>();
+    if (body == null || body.trim().isEmpty() || "null".equals(body.trim())) {
+      return users;
+    }
+    JSONObject root = new JSONObject(body);
+    Iterator<String> keys = root.keys();
+    while (keys.hasNext()) {
+      String uname = keys.next();
+      JSONObject item = root.optJSONObject(uname);
+      if (item == null) {
+        continue;
+      }
+      users.add(new User(uname, item.optString("name", "")));
+    }
+    users.sort((a, b) -> a.username.compareTo(b.username));
+    return users;
   }
 
   private static void saveSession (Context context, String username, String name) {
