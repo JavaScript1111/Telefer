@@ -17,6 +17,8 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.widget.TextView;
 
+import org.thunderdog.challegram.R;
+
 /**
  * The user's own account: identity comes from the Firebase Realtime
  * Database registration (name + @username), not from Telegram.
