@@ -29,6 +29,7 @@
   <!-- Firebase messenger screens -->
   <string name="dialog_title">Чаты</string>
   <string name="dialog_search_btn">Поиск</string>
+  <string name="dialog_telegram">Telegram</string>
   <string name="dialog_empty">Пока нет чатов — найдите кого-нибудь через поиск!</string>
   <string name="dialog_new_title">Новый чат</string>
   <string name="dialog_search_hint">Имя или @юзернейм</string>

@@ -39,6 +39,15 @@
       android:textSize="14sp" />
 
     <TextView
+      android:id="@+id/dialogTelegram"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:padding="10dp"
+      android:text="@string/dialog_telegram"
+      android:textColor="#6AB7FF"
+      android:textSize="14sp" />
+
+    <TextView
       android:id="@+id/dialogLogout"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"

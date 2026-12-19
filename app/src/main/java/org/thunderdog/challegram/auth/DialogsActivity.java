@@ -76,9 +76,13 @@ public class DialogsActivity extends Activity {
     list = findViewById(R.id.dialogList);
     emptyView = findViewById(R.id.dialogEmpty);
     TextView searchView = findViewById(R.id.dialogSearch);
+    TextView telegramView = findViewById(R.id.dialogTelegram);
     TextView logoutView = findViewById(R.id.dialogLogout);
 
     searchView.setOnClickListener(v -> startActivity(new Intent(this, SearchActivity.class)));
+    // The full Telegram client (groups, channels, media, calls UI, …) stays
+    // in the app and is reachable from here; its own servers are untouched.
+    telegramView.setOnClickListener(v -> startActivity(new Intent(this, org.thunderdog.challegram.MainActivity.class)));
     logoutView.setOnClickListener(v -> {
       AuthManager.logout(this);
       startActivity(new Intent(this, AuthActivity.class));
