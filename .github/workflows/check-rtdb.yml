@@ -1,0 +1,51 @@
+name: Check RTDB rules
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/check-rtdb.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Probe read and write access
+        run: |
+          set -u
+          URL='https://telefer-1e5bf-default-rtdb.europe-west1.firebasedatabase.app'
+
+          read_code=$(curl -sS --max-time 20 -o read.out -w '%{http_code}' "$URL/.json" || echo 000)
+          read_body=$(tr -d '\n' < read.out 2>/dev/null | head -c 200 || true)
+
+          # Write probe under a dedicated key (never to the root), then delete it.
+          probe="{\"ts\":$(date +%s)}"
+          write_code=$(curl -sS --max-time 20 -o write.out -w '%{http_code}' -X PUT -H 'Content-Type: application/json' -d "$probe" "$URL/__rules_probe.json" || echo 000)
+          write_body=$(tr -d '\n' < write.out 2>/dev/null | head -c 200 || true)
+
+          cleanup_code=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' -X DELETE "$URL/__rules_probe.json" || echo 000)
+
+          {
+            echo '### RTDB rules probe'
+            echo "- read: HTTP $read_code body: \`$read_body\`"
+            echo "- write: HTTP $write_code body: \`$write_body\`"
+            echo "- cleanup (DELETE probe): HTTP $cleanup_code"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [[ "$read_code" != "200" ]]; then
+            echo "::error title=RTDB read denied::HTTP $read_code — rules do not allow public read"
+          fi
+          if [[ "$write_code" != "200" ]]; then
+            echo "::error title=RTDB write denied::HTTP $write_code — rules do not allow public write"
+          fi
+          if [[ "$read_code" == "200" && "$write_code" == "200" ]]; then
+            echo "RTDB rules are open (.read=true, .write=true)"
+          fi
+          # Probe must not leave data behind
+          if [[ "$write_code" == "200" && "$cleanup_code" != "200" ]]; then
+            echo "::error title=Probe cleanup failed::DELETE returned HTTP $cleanup_code — remove __rules_probe manually"
+          fi
