@@ -683,11 +683,9 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
       navigation.insertController(c, 0);
       return;
     }
-    if (IntroController.isIntroAttemptedButFailed() || !IntroController.hasDefaultGlConfig()) {
-      navigation.initController(new PhoneController(this, account.tdlib()));
-    } else {
-      navigation.initController(new IntroController(this, account.tdlib()));
-    }
+    // The intro pager (slides + "Start Messaging") was removed on purpose:
+    // the login flow goes straight to the phone number screen.
+    navigation.initController(new PhoneController(this, account.tdlib()));
   }
 
   // Stack initialization (authorized)

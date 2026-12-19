@@ -116,6 +116,7 @@ public final class AuthManager {
   private static final String KEY_LOGGED_IN = "loggedIn";
   private static final String KEY_USERNAME = "username";
   private static final String KEY_NAME = "name";
+  private static final String KEY_LAST_USERNAME = "lastUsername";
 
   private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
   private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -191,7 +192,18 @@ public final class AuthManager {
   }
 
   public static void logout (Context context) {
-    prefs(context).edit().clear().apply();
+    SharedPreferences preferences = prefs(context);
+    String lastUsername = preferences.getString(KEY_LAST_USERNAME, null);
+    preferences.edit().clear().apply();
+    if (lastUsername != null) {
+      preferences.edit().putString(KEY_LAST_USERNAME, lastUsername).apply();
+    }
+  }
+
+  /** Username of the last account on this device, kept after logout so the login form can prefill it. */
+  @Nullable
+  public static String lastUsername (Context context) {
+    return prefs(context).getString(KEY_LAST_USERNAME, null);
   }
 
   // Chat messages, stored under /messages in the same database
@@ -386,6 +398,7 @@ public final class AuthManager {
       .putBoolean(KEY_LOGGED_IN, true)
       .putString(KEY_USERNAME, username)
       .putString(KEY_NAME, name)
+      .putString(KEY_LAST_USERNAME, username)
       .apply();
   }
 

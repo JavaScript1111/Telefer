@@ -38,14 +38,28 @@
       android:textColor="#6AB7FF"
       android:textSize="14sp" />
 
-    <TextView
-      android:id="@+id/dialogLogout"
-      android:layout_width="wrap_content"
-      android:layout_height="wrap_content"
-      android:padding="10dp"
-      android:text="@string/chat_logout"
-      android:textColor="#6AB7FF"
-      android:textSize="14sp" />
+    <FrameLayout
+      android:id="@+id/dialogAvatar"
+      android:layout_width="32dp"
+      android:layout_height="32dp"
+      android:layout_marginStart="6dp"
+      android:layout_marginEnd="8dp">
+
+      <View
+        android:id="@+id/dialogAvatarBg"
+        android:layout_width="32dp"
+        android:layout_height="32dp" />
+
+      <TextView
+        android:id="@+id/dialogAvatarInitial"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:textColor="#FFFFFF"
+        android:textSize="14sp"
+        android:textStyle="bold" />
+
+    </FrameLayout>
 
   </LinearLayout>
 

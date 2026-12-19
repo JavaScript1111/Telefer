@@ -6146,6 +6146,8 @@
   <string name="dialog_title">Chats</string>
   <string name="dialog_search_btn">Search</string>
   <string name="dialog_telegram">Telegram</string>
+  <string name="account_title">Account</string>
+  <string name="account_server">Your account is stored in our Firebase (telefer-1e5bf)</string>
   <string name="dialog_empty">No chats yet — find someone with search!</string>
   <string name="dialog_new_title">New chat</string>
   <string name="dialog_search_hint">Name or @username</string>

@@ -81,17 +81,26 @@ public class DialogsActivity extends Activity {
     emptyView = findViewById(R.id.dialogEmpty);
     TextView searchView = findViewById(R.id.dialogSearch);
     TextView telegramView = findViewById(R.id.dialogTelegram);
-    TextView logoutView = findViewById(R.id.dialogLogout);
+    View avatarView = findViewById(R.id.dialogAvatar);
+    TextView initialView = findViewById(R.id.dialogAvatarInitial);
 
     searchView.setOnClickListener(v -> startActivity(new Intent(this, SearchActivity.class)));
     // The full Telegram client (groups, channels, media, calls UI, …) stays
     // in the app and is reachable from here; its own servers are untouched.
     telegramView.setOnClickListener(v -> startActivity(new Intent(this, org.thunderdog.challegram.MainActivity.class)));
-    logoutView.setOnClickListener(v -> {
-      AuthManager.logout(this);
-      startActivity(new Intent(this, AuthActivity.class));
-      finish();
-    });
+    // The account avatar opens the Firebase account screen.
+    avatarView.setOnClickListener(v -> startActivity(new Intent(this, AccountActivity.class)));
+    String name = AuthManager.displayName(this);
+    if (name == null || name.isEmpty()) {
+      name = AuthManager.username(this);
+    }
+    if (name != null && !name.isEmpty()) {
+      initialView.setText(String.valueOf(Character.toUpperCase(name.charAt(0))));
+    }
+    GradientDrawable avatarBackground = new GradientDrawable();
+    avatarBackground.setShape(GradientDrawable.OVAL);
+    avatarBackground.setColor(0xFF2B5278);
+    findViewById(R.id.dialogAvatarBg).setBackground(avatarBackground);
 
     adapter = new DialogAdapter();
     list.setLayoutManager(new LinearLayoutManager(this));

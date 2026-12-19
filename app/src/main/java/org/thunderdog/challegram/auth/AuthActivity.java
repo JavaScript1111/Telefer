@@ -67,6 +67,11 @@ public class AuthActivity extends Activity {
     submitView = findViewById(R.id.authSubmit);
     toggleView = findViewById(R.id.authToggle);
 
+    String lastUsername = AuthManager.lastUsername(this);
+    if (lastUsername != null && !lastUsername.isEmpty()) {
+      usernameView.setText(lastUsername);
+    }
+
     submitView.setOnClickListener(v -> submit());
     toggleView.setOnClickListener(v -> {
       mode = mode == MODE_LOGIN ? MODE_REGISTER : MODE_LOGIN;
