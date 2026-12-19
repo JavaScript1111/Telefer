@@ -19,7 +19,7 @@
     <TextView
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
-      android:text="@string/dialog_title"
+      android:text="@string/AppName"
       android:textColor="#FFFFFF"
       android:textSize="17sp"
       android:textStyle="bold" />
@@ -28,15 +28,6 @@
       android:layout_width="0dp"
       android:layout_height="1dp"
       android:layout_weight="1" />
-
-    <TextView
-      android:id="@+id/dialogSearch"
-      android:layout_width="wrap_content"
-      android:layout_height="wrap_content"
-      android:padding="10dp"
-      android:text="@string/dialog_search_btn"
-      android:textColor="#6AB7FF"
-      android:textSize="14sp" />
 
     <TextView
       android:id="@+id/dialogTelegram"
@@ -55,6 +46,34 @@
       android:text="@string/chat_logout"
       android:textColor="#6AB7FF"
       android:textSize="14sp" />
+
+  </LinearLayout>
+
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:paddingStart="12dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="4dp">
+
+    <EditText
+      android:id="@+id/dialogSearch"
+      android:layout_width="match_parent"
+      android:layout_height="42dp"
+      android:background="@drawable/auth_field"
+      android:clickable="true"
+      android:cursorVisible="false"
+      android:focusable="false"
+      android:hint="@string/dialog_search_btn"
+      android:importantForAutofill="no"
+      android:inputType="none"
+      android:paddingStart="14dp"
+      android:paddingEnd="14dp"
+      android:textColor="#FFFFFF"
+      android:textColorHint="#7A8A99"
+      android:textSize="15sp" />
 
   </LinearLayout>
 

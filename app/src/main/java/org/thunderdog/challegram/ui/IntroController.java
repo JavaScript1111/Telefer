@@ -743,23 +743,8 @@ public class IntroController extends ViewController<Void> implements GLSurfaceVi
         });
       }
       request.language.load(getTdlib());
-      CancellableRunnable runnable = new CancellableRunnable() {
-        @Override
-        public void act () {
-          if (!request.isCancelled && !isDestroyed()) {
-            if (request.isDisplayingPopup(WINDOW_TYPE_NETWORK_BAD))
-              return;
-            PopupLayout popupLayout = showBadConnectionPopup(request);
-            if (popupLayout != null) {
-              request.setPopup(popupLayout, WINDOW_TYPE_NETWORK_BAD);
-            } else {
-              request.needRetryOnFocus = true;
-            }
-          }
-        }
-      };
-      request.setConnectionWarning(runnable);
-      getTdlib().ui().postDelayed(runnable, getTdlib().calculateConnectionTimeoutMs(BAD_CONNECTION_TIMEOUT));
+      // Note: the bad-connection popup with the Proxy button was removed on
+      // purpose — the login flow waits quietly instead of pushing proxy UI.
       return;
     }
 

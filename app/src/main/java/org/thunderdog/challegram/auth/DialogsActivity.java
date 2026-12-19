@@ -27,6 +27,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.thunderdog.challegram.R;
+import org.thunderdog.challegram.telegram.TdlibManager;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -71,6 +72,9 @@ public class DialogsActivity extends Activity {
       finish();
       return;
     }
+    // Warm up the Telegram side in the background so pressing the Telegram
+    // button lands on a connection that is already being established.
+    TdlibManager.instance().currentAccount().tdlib().wakeUp();
     setContentView(R.layout.activity_dialogs);
 
     list = findViewById(R.id.dialogList);
