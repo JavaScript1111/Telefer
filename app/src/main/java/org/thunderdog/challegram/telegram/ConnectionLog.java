@@ -64,7 +64,14 @@ public final class ConnectionLog {
 
   @AnyThread
   public static void add (@NonNull String format, @Nullable Object... args) {
-    add(String.format(Locale.US, format, args));
+    String line;
+    try {
+      line = String.format(Locale.US, format, args);
+    } catch (Throwable t) {
+      // A broken format string must never bring the client down
+      line = format;
+    }
+    add(line);
   }
 
   @AnyThread

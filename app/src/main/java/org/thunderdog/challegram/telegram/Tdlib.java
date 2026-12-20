@@ -340,7 +340,7 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
       client.send(tdlib.parameters, result -> {
         long elapsed = SystemClock.uptimeMillis() - time;
         TDLib.Tag.td_init("SetTdlibParameters response in %dms, accountId:%d, ok:%b", elapsed, tdlib.accountId, result.getConstructor() == TdApi.Ok.CONSTRUCTOR);
-        ConnectionLog.add("TDLib: параметры %s (%.0f ms)", result.getConstructor() == TdApi.Ok.CONSTRUCTOR ? "приняты" : "ОТКЛОНЕНЫ", elapsed);
+        ConnectionLog.add("TDLib: параметры %s (%d ms)", result.getConstructor() == TdApi.Ok.CONSTRUCTOR ? "приняты" : "ОТКЛОНЕНЫ", elapsed);
         if (result.getConstructor() == TdApi.Error.CONSTRUCTOR) {
           ConnectionLog.add("TDLib: ошибка параметров — %s", ConnectionLog.errorName((TdApi.Error) result));
           Tracer.onTdlibFatalError(tdlib, TdApi.SetTdlibParameters.class, (TdApi.Error) result, stackTrace);
