@@ -15,14 +15,7 @@
 package org.thunderdog.challegram;
 
 import android.app.Notification;
-import android.content.ClipData;
-import android.content.ClipboardManager;
-import android.content.Context;
 import android.content.Intent;
-import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
-import android.net.ConnectivityManager;
-import android.net.NetworkInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -35,7 +28,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -44,6 +36,8 @@ import androidx.annotation.Nullable;
 import androidx.collection.SparseArrayCompat;
 
 import org.drinkless.tdlib.TdApi;
+import org.thunderdog.challegram.auth.AuthActivity;
+import org.thunderdog.challegram.auth.AuthManager;
 import org.thunderdog.challegram.config.Config;
 import org.thunderdog.challegram.core.Lang;
 import org.thunderdog.challegram.data.TD;
@@ -58,14 +52,11 @@ import org.thunderdog.challegram.support.ViewSupport;
 import org.thunderdog.challegram.sync.TemporaryNotification;
 import org.thunderdog.challegram.telegram.AccountSwitchReason;
 import org.thunderdog.challegram.telegram.CallProblems;
-import org.thunderdog.challegram.telegram.ConnectionLog;
-import org.thunderdog.challegram.telegram.ConnectionState;
 import org.thunderdog.challegram.telegram.GlobalAccountListener;
 import org.thunderdog.challegram.telegram.GlobalCountersListener;
 import org.thunderdog.challegram.telegram.GlobalResolvableProblemListener;
 import org.thunderdog.challegram.telegram.LiveLocationManager;
 import org.thunderdog.challegram.telegram.Tdlib;
-import org.thunderdog.challegram.telegram.TelegramReachability;
 import org.thunderdog.challegram.telegram.TdlibAccount;
 import org.thunderdog.challegram.telegram.TdlibBadgeCounter;
 import org.thunderdog.challegram.telegram.TdlibContext;
@@ -140,48 +131,25 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
 
   private Handler handler;
 
-  // On-screen log of what the Telegram client is doing (authorization,
-  // connection, errors). Lets the user see why connecting takes long.
-  private FrameLayout connectionLogPanel;
-  private TextView connectionLogText;
-  private ScrollView connectionLogScroll;
-  private TextView connectionLogChip;
-  private boolean connectionLogAutoCollapsed;
-  private final Handler connectionLogHandler = new Handler(Looper.getMainLooper());
-  private final Runnable connectionLogRefresh = this::refreshConnectionLog;
-  private final ConnectionLog.Listener connectionLogListener = () -> {
-    connectionLogHandler.removeCallbacks(connectionLogRefresh);
-    connectionLogHandler.postDelayed(connectionLogRefresh, 150);
-  };
-  // Periodic heartbeat so something is visible even when TDLib reports nothing
-  private int connectionLogConnectingTicks;
-  private final Runnable connectionLogHeartbeat = new Runnable () {
-    @Override
-    public void run () {
-      Tdlib current = tdlib;
-      if (current != null) {
-        int connectionState = current.connectionState();
-        ConnectionLog.add("\u043f\u0443\u043b\u044c\u0441: \u0432\u0445\u043e\u0434 \u2014 %s, \u0441\u043e\u0435\u0434\u0438\u043d\u0435\u043d\u0438\u0435 \u2014 %s",
-          ConnectionLog.authorizationStatusName(current.authorizationStatus()),
-          ConnectionLog.connectionStateName(connectionState));
-        if (connectionState == ConnectionState.CONNECTING || connectionState == ConnectionState.CONNECTING_TO_PROXY) {
-          connectionLogConnectingTicks++;
-          if (connectionLogConnectingTicks == 6) {
-            ConnectionLog.add("\u26a0 \u0441\u043e\u0435\u0434\u0438\u043d\u0435\u043d\u0438\u0435 \u0432\u0438\u0441\u0438\u0442 30 \u0441\u0435\u043a\u0443\u043d\u0434 \u2014 \u0441\u043c. \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0438 \u0441\u0435\u0442\u0438 \u0432\u044b\u0448\u0435");
-          }
-        } else {
-          connectionLogConnectingTicks = 0;
-        }
-      }
-      connectionLogHandler.postDelayed(connectionLogHeartbeat, 5000);
-    }
-  };
+  /** True when launched from the first-run Firebase gate: show the intro, then the Firebase registration form. */
+  private boolean firebaseGate;
+
+  public boolean isFirebaseGate () {
+    return firebaseGate;
+  }
 
   @Override
   public void onCreate (Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
 
     Log.i("MainActivity.onCreate");
+
+    firebaseGate = getIntent() != null && getIntent().getBooleanExtra("fb_gate", false);
+    if (!firebaseGate && !AuthManager.isLoggedIn(this)) {
+      startActivity(new Intent(this, AuthActivity.class).putExtra("form", true));
+      finish();
+      return;
+    }
 
     handler = new Handler(Looper.getMainLooper());
 
@@ -230,149 +198,6 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
     }
   }
 
-  private void installConnectionLogOverlay () {
-    try {
-      ViewGroup root = (ViewGroup) getWindow().getDecorView();
-
-      FrameLayout overlay = new FrameLayout(this);
-      overlay.setLayoutParams(new FrameLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-
-      // Small chip in the top-left corner: tap to show/hide the log
-      connectionLogChip = new TextView(this);
-      connectionLogChip.setText("лог \u25b8");
-      connectionLogChip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
-      connectionLogChip.setTextColor(0xFFFFFFFF);
-      connectionLogChip.setGravity(Gravity.CENTER);
-      connectionLogChip.setPadding(Screen.dp(8f), Screen.dp(4f), Screen.dp(8f), Screen.dp(4f));
-      GradientDrawable chipBackground = new GradientDrawable();
-      chipBackground.setColor(0xCC2B5278);
-      chipBackground.setCornerRadius(Screen.dp(6f));
-      connectionLogChip.setBackground(chipBackground);
-      FrameLayout.LayoutParams chipParams = new FrameLayout.LayoutParams(
-        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-        Gravity.TOP | Gravity.START);
-      int statusBarHeight = 0;
-      int statusBarId = getResources().getIdentifier("status_bar_height", "dimen", "android");
-      if (statusBarId > 0) {
-        statusBarHeight = getResources().getDimensionPixelSize(statusBarId);
-      }
-      chipParams.topMargin = statusBarHeight + Screen.dp(6f);
-      chipParams.leftMargin = Screen.dp(6f);
-      connectionLogChip.setLayoutParams(chipParams);
-      connectionLogChip.setOnClickListener(v -> toggleConnectionLog());
-      overlay.addView(connectionLogChip);
-
-      LinearLayout panel = new LinearLayout(this);
-      panel.setOrientation(LinearLayout.VERTICAL);
-      panel.setPadding(Screen.dp(8f), Screen.dp(6f), Screen.dp(8f), Screen.dp(8f));
-      GradientDrawable panelBackground = new GradientDrawable();
-      panelBackground.setColor(0xF20E1621);
-      panelBackground.setCornerRadius(Screen.dp(8f));
-      panel.setBackground(panelBackground);
-      FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(210f), Gravity.BOTTOM);
-      panelParams.leftMargin = Screen.dp(4f);
-      panelParams.rightMargin = Screen.dp(4f);
-      panelParams.bottomMargin = Screen.dp(4f);
-      panel.setLayoutParams(panelParams);
-
-      TextView title = new TextView(this);
-      title.setText("\u0447\u0442\u043e \u043f\u0440\u043e\u0438\u0441\u0445\u043e\u0434\u0438\u0442 \u0441 \u0441\u043e\u0435\u0434\u0438\u043d\u0435\u043d\u0438\u0435\u043c");
-      title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
-      title.setTextColor(0xFF8A9BA8);
-      title.setPadding(0, 0, 0, Screen.dp(3f));
-      panel.addView(title);
-
-      connectionLogText = new TextView(this);
-      connectionLogText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f);
-      connectionLogText.setTextColor(0xFFA8C7E8);
-      connectionLogText.setTypeface(Typeface.MONOSPACE);
-      connectionLogScroll = new ScrollView(this);
-      connectionLogScroll.addView(connectionLogText);
-      panel.addView(connectionLogScroll, new LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-
-      panel.setOnLongClickListener(v -> {
-        ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-        clipboard.setPrimaryClip(ClipData.newPlainText("TDLib log", buildConnectionLogText()));
-        UI.showToast("\u041b\u043e\u0433 \u0441\u043a\u043e\u043f\u0438\u0440\u043e\u0432\u0430\u043d", Toast.LENGTH_SHORT);
-        return true;
-      });
-
-      overlay.addView(panel);
-      this.connectionLogPanel = overlay;
-      root.addView(overlay);
-
-      ConnectionLog.addListener(connectionLogListener);
-      TelegramReachability.checkAsync();
-      ConnectionLog.add("\u0437\u0430\u043f\u0443\u0441\u043a: %s, api_id=%d, TDLib %s",
-        BuildConfig.PROJECT_NAME, BuildConfig.TELEGRAM_API_ID, BuildConfig.TDLIB_VERSION);
-      refreshConnectionLog();
-      connectionLogHandler.postDelayed(connectionLogHeartbeat, 5000);
-    } catch (Throwable t) {
-      Log.e("Unable to install connection log overlay", t);
-    }
-  }
-
-  private void toggleConnectionLog () {
-    if (connectionLogText == null || connectionLogScroll == null) {
-      return;
-    }
-    boolean visible = connectionLogScroll.getVisibility() == View.VISIBLE;
-    connectionLogScroll.setVisibility(visible ? View.GONE : View.VISIBLE);
-    connectionLogChip.setText(visible ? "\u043b\u043e\u0433 \u25b8" : "\u043b\u043e\u0433 \u25be");
-    if (!visible) {
-      refreshConnectionLog();
-    }
-  }
-
-  private String networkName () {
-    try {
-      ConnectivityManager manager = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
-      NetworkInfo info = manager != null ? manager.getActiveNetworkInfo() : null;
-      if (info == null || !info.isConnected()) {
-        return "\u043d\u0435\u0442 \u0441\u0435\u0442\u0438";
-      }
-      String subtype = info.getSubtypeName();
-      return subtype != null && !subtype.isEmpty() ? info.getTypeName() + "/" + subtype : info.getTypeName();
-    } catch (Throwable t) {
-      return "?";
-    }
-  }
-
-  private String buildConnectionLogText () {
-    StringBuilder b = new StringBuilder();
-    Tdlib current = this.tdlib;
-    if (current != null) {
-      b.append("\u0441\u0435\u0440\u0432\u0435\u0440: Telegram DC, \u0441\u043e\u0441\u0442\u043e\u044f\u043d\u0438\u0435: ")
-        .append(ConnectionLog.connectionStateName(current.connectionState()))
-        .append(", \u0441\u0435\u0442\u044c: ").append(networkName()).append('\n');
-      b.append("--------------------------------\n");
-    }
-    b.append(ConnectionLog.getText());
-    return b.toString();
-  }
-
-  private void refreshConnectionLog () {
-    if (connectionLogText == null || isFinishing() || isDestroyed()) {
-      return;
-    }
-    connectionLogText.setText(buildConnectionLogText());
-    if (connectionLogScroll != null) {
-      connectionLogScroll.post(() -> connectionLogScroll.fullScroll(View.FOCUS_DOWN));
-    }
-    Tdlib current = this.tdlib;
-    if (!connectionLogAutoCollapsed && current != null && current.authorizationStatus() == Tdlib.Status.READY) {
-      // Signed in: get the log out of the way, the chip still opens it
-      connectionLogAutoCollapsed = true;
-      connectionLogScroll.setVisibility(View.GONE);
-      connectionLogChip.setText("\u043b\u043e\u0433 \u25b8");
-    }
-
-    installConnectionLogOverlay();
-  }
-
   public void proceedFromRecovery () {
     if (TdlibManager.instance().exitRecoveryMode()) {
       navigation.reuse();
@@ -389,7 +214,12 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
 
   private void reloadTdlib () {
     this.account = TdlibManager.instance().currentAccount();
-    account.tdlib().wakeUp();
+    if (!firebaseGate) {
+      // First run (Firebase gate): never wake the Telegram connection — the
+      // intro must not touch Telegram's servers. It is woken up later by
+      // DialogsActivity / the explicit Telegram button.
+      account.tdlib().wakeUp();
+    }
     setTdlib(account.tdlib());
   }
 
@@ -868,6 +698,10 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
     }
     if (IntroController.isIntroAttemptedButFailed() || !IntroController.hasDefaultGlConfig()) {
       navigation.initController(new PhoneController(this, account.tdlib()));
+      if (firebaseGate && !AuthManager.isLoggedIn(this)) {
+        // First run: our Firebase registration instead of the phone screen.
+        startActivity(new Intent(this, AuthActivity.class).putExtra("form", true));
+      }
     } else {
       navigation.initController(new IntroController(this, account.tdlib()));
     }
@@ -947,6 +781,7 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
   @Override
   protected void onNewIntent (Intent intent) {
     super.onNewIntent(intent);
+    firebaseGate = intent != null && intent.getBooleanExtra("fb_gate", false);
     String action = intent != null ? intent.getAction() : null;
     if (!StringUtils.isEmpty(action)) {
       handleIntent(action, intent, false);
@@ -1985,9 +1820,6 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
 
   @Override
   public void onDestroy () {
-    ConnectionLog.removeListener(connectionLogListener);
-    connectionLogHandler.removeCallbacks(connectionLogRefresh);
-    connectionLogHandler.removeCallbacks(connectionLogHeartbeat);
     TdlibManager.instance().global().removeAccountListener(this);
     TdlibManager.instance().global().removeCountersListener(this);
     TdlibManager.instance().global().removeResolvableProblemAvailabilityListener(this);

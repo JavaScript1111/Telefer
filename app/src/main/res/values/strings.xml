@@ -31,7 +31,7 @@
   <string name="network_LookupFailed">No routes found, connecting directly…</string>
   <string name="network_LookupFailedProxy">No routes found, using the previous proxy…</string>
 
-  <string name="AppNameAndVersion">Telefer %1$s</string>
+  <string name="AppNameAndVersion">Telegram X %1$s</string>
   <string name="language_code">en</string>
   <string name="language_emoji">&#127482;&#127480;</string>
   <string name="language_name">English</string>
@@ -6115,5 +6115,41 @@
   <string name="ReminderAddPasskeyHide">Hide Suggestion</string>
   <string name="error_PASSKEY_ORIGIN_MISMATCH">This build of Telegram X can\'t use passkeys.</string>
   <string name="error_PASSKEY_CREDENTIAL_NOT_FOUND">This passkey was deleted from your account.</string>
+
+  <!-- Firebase auth gate (AuthActivity) -->
+  <string name="auth_subtitle_login">Sign in to your account</string>
+  <string name="auth_subtitle_register">Create a new account</string>
+  <string name="auth_name_hint">Name</string>
+  <string name="auth_username_hint">Username</string>
+  <string name="auth_password_hint">Password</string>
+  <string name="auth_btn_login">Sign in</string>
+  <string name="auth_btn_register">Create account</string>
+  <string name="auth_to_register">Create an account</string>
+  <string name="auth_to_login">I already have an account</string>
+  <string name="auth_wait">Please wait…</string>
+  <string name="auth_err_empty_fields">Fill in all fields</string>
+  <string name="auth_err_bad_username">Username: 3–32 chars, a–z, 0–9, _</string>
+  <string name="auth_err_short_password">Password must be at least 4 characters</string>
+  <string name="auth_err_taken">That username is already taken</string>
+  <string name="auth_err_no_user">User not found</string>
+  <string name="auth_err_wrong_pass">Wrong password</string>
+  <string name="auth_err_network">Cannot reach the server</string>
+
+  <!-- Firebase chat (ChatActivity) -->
+  <string name="chat_title">Chat</string>
+  <string name="chat_hint">Message</string>
+  <string name="chat_logout">Sign out</string>
+  <string name="chat_empty">No messages yet — send the first one!</string>
+  <string name="chat_err_send">Failed to send the message</string>
+
+  <!-- Firebase messenger screens -->
+  <string name="dialog_title">Chats</string>
+  <string name="dialog_search_btn">Search</string>
+  <string name="account_title">Account</string>
+  <string name="account_server">Your account is stored in our Firebase (telefer-1e5bf)</string>
+  <string name="dialog_empty">No chats yet — find someone with search!</string>
+  <string name="dialog_new_title">New chat</string>
+  <string name="dialog_search_hint">Name or @username</string>
+  <string name="search_empty">Nobody found</string>
 
 </resources>

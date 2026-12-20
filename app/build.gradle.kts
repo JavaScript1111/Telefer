@@ -1033,6 +1033,8 @@ dependencies {
     libs.androidx.tracing.latest
   )
   implementation(project(":extension:${config.extension}"))
+  // Firebase Realtime Database: the official SDK is the server of our messenger
+  implementation("com.google.firebase:firebase-database:20.3.1")
   // TDLib: https://github.com/tdlib/td/blob/master/CHANGELOG.md
   implementation(project(":tdlib"))
   implementation(project(":vkryl:core"))
