@@ -27,33 +27,44 @@ import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.ValueEventListener;
 
+import org.json.JSONObject;
 import org.thunderdog.challegram.telegram.ConnectionLog;
 
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Accounts and chats stored in our own Firebase Realtime Database
- * ({@code telefer-1e5bf}) through the official Firebase SDK.
+ * ({@code telefer-1e5bf}).
  *
- * <p>Nothing here talks to Telegram: the database is the only server.</p>
+ * <p>The official Firebase SDK is the primary transport. If the SDK cannot
+ * deliver (no Google Play services, blocked endpoint, timeouts), the same
+ * database is reached through its REST API, so the messenger keeps working.
+ * Nothing here talks to Telegram.</p>
  */
 public final class AuthManager {
   public static final String DB_URL = "https://telefer-1e5bf-default-rtdb.europe-west1.firebasedatabase.app";
   public static final String PROJECT_ID = "telefer-1e5bf";
 
-  // Firebase app credentials for this project. The Realtime Database is used
-  // with public rules, so only the project id and the database url matter for
-  // data access; the app id / api key identify the client app.
-  private static final String APP_ID = "1:0:android:telefer1e5bf";
-  private static final String API_KEY = "telefer-1e5bf";
+  private static final String APP_ID = "1:1000000000000:android:telefer1e5bf00";
+  private static final String API_KEY = "telefer-1e5bf-public";
 
-  private static final long READ_TIMEOUT_MS = 10000;
+  private static final long READ_TIMEOUT_MS = 12000;
+  private static final int HTTP_TIMEOUT_MS = 12000;
 
   /** error is null on success, otherwise one of: taken, noUser, wrongPass, network */
   public interface Callback {
@@ -129,100 +140,203 @@ public final class AuthManager {
   private static final String KEY_LAST_USERNAME = "lastUsername";
 
   private static final Handler MAIN = new Handler(Looper.getMainLooper());
+  private static final ExecutorService IO = Executors.newCachedThreadPool();
 
-  /**
-   * Result of a single read: either a snapshot or an error
-   * ({@code null} snapshot + non-null error).
-   */
   private interface ValueCallback {
-    void onValue (@Nullable DataSnapshot snapshot, @Nullable String error);
+    void onValue (@Nullable JSONObject value, @Nullable String error);
   }
 
   private static FirebaseApp app;
   private static FirebaseDatabase database;
+  private static Context cachedContext;
+  private static boolean sdkAvailable = true;
 
   private AuthManager () { }
 
   // Firebase SDK
 
-  /** Initialises the official Firebase SDK for our project. Safe to call from any thread. */
-  public static synchronized FirebaseApp firebase (Context context) {
-    if (app == null) {
+  /** Initialises the official Firebase SDK for our project. Never throws. */
+  public static synchronized void firebase (Context context) {
+    if (cachedContext == null) {
+      cachedContext = context.getApplicationContext();
+    }
+    if (app != null || !sdkAvailable) {
+      return;
+    }
+    try {
       FirebaseOptions options = new FirebaseOptions.Builder()
         .setApplicationId(APP_ID)
         .setApiKey(API_KEY)
         .setProjectId(PROJECT_ID)
         .setDatabaseUrl(DB_URL)
         .build();
-      app = FirebaseApp.initializeApp(context.getApplicationContext(), options, "telefer");
-      remember(context);
-      ConnectionLog.add("Firebase SDK: инициализирован проект %s", PROJECT_ID);
+      app = FirebaseApp.initializeApp(cachedContext, options, "telefer");
+      database = FirebaseDatabase.getInstance(app);
+      ConnectionLog.add("Firebase SDK: \u0438\u043d\u0438\u0446\u0438\u0430\u043b\u0438\u0437\u0438\u0440\u043e\u0432\u0430\u043d, \u043f\u0440\u043e\u0435\u043a\u0442 %s", PROJECT_ID);
+    } catch (Throwable t) {
+      sdkAvailable = false;
+      app = null;
+      database = null;
+      ConnectionLog.add("Firebase SDK \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u0435\u043d (%s) \u2014 \u0440\u0430\u0431\u043e\u0442\u0430\u044e \u0447\u0435\u0440\u0435\u0437 REST", t);
     }
-    return app;
-  }
-
-  private static synchronized DatabaseReference root (Context context) {
-    if (database == null) {
-      database = FirebaseDatabase.getInstance(firebase(context));
-      ConnectionLog.add("Firebase SDK: база %s", DB_URL);
-    }
-    return database.getReference();
   }
 
   private static DatabaseReference ref (Context context, String path) {
-    return root(context).child(path);
+    firebase(context);
+    if (database == null) {
+      throw new IllegalStateException("Firebase SDK is not available");
+    }
+    return database.getReference().child(path);
   }
 
-  private static void read (Context context, String path, ValueCallback callback) {
-    final DatabaseReference reference;
-    try {
-      reference = ref(context, path);
-    } catch (Throwable t) {
-      ConnectionLog.add("Firebase: не удалось открыть %s — %s", path, t);
-      callback.onValue(null, "network");
+  private static void read (final Context context, final String path, final ValueCallback callback) {
+    if (!sdkAvailable || database == null) {
+      restRead(context, path, callback);
       return;
     }
     final AtomicBoolean done = new AtomicBoolean();
-    final ValueEventListener listener = new ValueEventListener() {
-      @Override
-      public void onDataChange (DataSnapshot snapshot) {
-        if (done.compareAndSet(false, true)) {
-          callback.onValue(snapshot, null);
+    try {
+      ref(context, path).addListenerForSingleValueEvent(new ValueEventListener() {
+        @Override
+        public void onDataChange (DataSnapshot snapshot) {
+          if (done.compareAndSet(false, true)) {
+            callback.onValue(snapshotToJson(snapshot), null);
+          }
         }
-      }
 
-      @Override
-      public void onCancelled (DatabaseError error) {
-        if (done.compareAndSet(false, true)) {
-          ConnectionLog.add("Firebase: %s — %s", path, error != null ? error.getMessage() : "отменено");
-          callback.onValue(null, "network");
+        @Override
+        public void onCancelled (DatabaseError error) {
+          if (done.compareAndSet(false, true)) {
+            ConnectionLog.add("Firebase SDK: \u0447\u0442\u0435\u043d\u0438\u0435 %s \u043e\u0442\u043c\u0435\u043d\u0435\u043d\u043e (%s) \u2014 \u043f\u0440\u043e\u0431\u0443\u044e REST",
+              path, error != null ? error.getMessage() : "?");
+            restRead(context, path, callback);
+          }
         }
-      }
-    };
-    reference.addListenerForSingleValueEvent(listener);
-    MAIN.postDelayed(() -> {
+      });
+      MAIN.postDelayed(() -> {
+        if (done.compareAndSet(false, true)) {
+          ConnectionLog.add("Firebase SDK: \u0442\u0430\u0439\u043c\u0430\u0443\u0442 \u0447\u0442\u0435\u043d\u0438\u044f %s \u2014 \u043f\u0440\u043e\u0431\u0443\u044e REST", path);
+          restRead(context, path, callback);
+        }
+      }, READ_TIMEOUT_MS);
+    } catch (Throwable t) {
       if (done.compareAndSet(false, true)) {
-        ConnectionLog.add("Firebase: таймаут чтения %s", path);
-        callback.onValue(null, "network");
+        ConnectionLog.add("Firebase SDK: \u0441\u0431\u043e\u0439 \u0447\u0442\u0435\u043d\u0438\u044f %s (%s) \u2014 \u043f\u0440\u043e\u0431\u0443\u044e REST", path, t);
+        restRead(context, path, callback);
       }
-    }, READ_TIMEOUT_MS);
+    }
   }
 
-  private static void write (Context context, String path, Map<String, Object> value, Callback callback) {
+  private static void write (final Context context, final String path, final Map<String, Object> value, final Callback callback) {
+    if (!sdkAvailable || database == null) {
+      restWrite(context, path, new JSONObject(value), callback);
+      return;
+    }
     try {
       ref(context, path).setValue(value, (error, reference) -> {
         if (error != null) {
-          ConnectionLog.add("Firebase: ошибка записи %s — %s", path, error.getMessage());
-          callback.onComplete("network");
+          ConnectionLog.add("Firebase SDK: \u0437\u0430\u043f\u0438\u0441\u044c %s \u043d\u0435 \u0443\u0434\u0430\u043b\u0430\u0441\u044c (%s) \u2014 \u043f\u0440\u043e\u0431\u0443\u044e REST",
+            path, error.getMessage());
+          restWrite(context, path, new JSONObject(value), callback);
         } else {
-          ConnectionLog.add("Firebase: записано %s", path);
+          ConnectionLog.add("Firebase SDK: \u0437\u0430\u043f\u0438\u0441\u0430\u043d\u043e %s", path);
           callback.onComplete(null);
         }
       });
     } catch (Throwable t) {
-      ConnectionLog.add("Firebase: сбой записи %s — %s", path, t);
-      callback.onComplete("network");
+      ConnectionLog.add("Firebase SDK: \u0441\u0431\u043e\u0439 \u0437\u0430\u043f\u0438\u0441\u0438 %s (%s) \u2014 \u043f\u0440\u043e\u0431\u0443\u044e REST", path, t);
+      restWrite(context, path, new JSONObject(value), callback);
     }
+  }
+
+  @Nullable
+  private static JSONObject snapshotToJson (@Nullable DataSnapshot snapshot) {
+    if (snapshot == null || !snapshot.exists()) {
+      return null;
+    }
+    try {
+      Object value = snapshot.getValue();
+      if (value instanceof Map) {
+        return new JSONObject((Map<?, ?>) value);
+      }
+      if (value instanceof List) {
+        return new JSONObject((List<?>) value);
+      }
+      if (value != null) {
+        JSONObject single = new JSONObject();
+        single.put("value", value);
+        return single;
+      }
+    } catch (Throwable ignored) { }
+    return null;
+  }
+
+  // REST fallback (same database, used when the SDK cannot deliver)
+
+  private static void restRead (final Context context, final String path, final ValueCallback callback) {
+    IO.execute(() -> {
+      JSONObject result = null;
+      String error = null;
+      try {
+        String body = request(DB_URL + "/" + path + ".json", "GET", null);
+        if (body != null && !body.trim().isEmpty() && !"null".equals(body.trim())) {
+          result = new JSONObject(body);
+        }
+        ConnectionLog.add("Firebase REST: \u043f\u0440\u043e\u0447\u0438\u0442\u0430\u043d\u043e %s", path);
+      } catch (Throwable t) {
+        error = "network";
+        ConnectionLog.add("Firebase REST: \u043e\u0448\u0438\u0431\u043a\u0430 \u0447\u0442\u0435\u043d\u0438\u044f %s (%s)", path, t);
+      }
+      final JSONObject value = result;
+      final String err = error;
+      MAIN.post(() -> callback.onValue(value, err));
+    });
+  }
+
+  private static void restWrite (final Context context, final String path, final JSONObject value, final Callback callback) {
+    IO.execute(() -> {
+      String error = null;
+      try {
+        request(DB_URL + "/" + path + ".json", "PUT", value.toString());
+        ConnectionLog.add("Firebase REST: \u0437\u0430\u043f\u0438\u0441\u0430\u043d\u043e %s", path);
+      } catch (Throwable t) {
+        error = "network";
+        ConnectionLog.add("Firebase REST: \u043e\u0448\u0438\u0431\u043a\u0430 \u0437\u0430\u043f\u0438\u0441\u0438 %s (%s)", path, t);
+      }
+      final String err = error;
+      MAIN.post(() -> callback.onComplete(err));
+    });
+  }
+
+  @Nullable
+  private static String request (String url, String method, @Nullable String body) throws Exception {
+    HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+    connection.setRequestMethod(method);
+    connection.setConnectTimeout(HTTP_TIMEOUT_MS);
+    connection.setReadTimeout(HTTP_TIMEOUT_MS);
+    if (body != null) {
+      connection.setDoOutput(true);
+      connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+      try (OutputStream os = connection.getOutputStream()) {
+        os.write(body.getBytes(StandardCharsets.UTF_8));
+      }
+    }
+    int code = connection.getResponseCode();
+    InputStream stream = code >= 400 ? connection.getErrorStream() : connection.getInputStream();
+    StringBuilder sb = new StringBuilder();
+    if (stream != null) {
+      try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+        String line;
+        while ((line = reader.readLine()) != null) {
+          sb.append(line);
+        }
+      }
+    }
+    connection.disconnect();
+    if (code >= 400) {
+      throw new IllegalStateException("HTTP " + code + ": " + sb);
+    }
+    return sb.toString();
   }
 
   // Session
@@ -273,12 +387,12 @@ public final class AuthManager {
 
   public static void register (Context context, String name, String username, String password, Callback callback) {
     final Context appContext = context.getApplicationContext();
-    read(appContext, "users/" + username, (snapshot, error) -> {
+    read(appContext, "users/" + username, (value, error) -> {
       if (error != null) {
         callback.onComplete(error);
         return;
       }
-      if (snapshot != null && snapshot.exists()) {
+      if (value != null) {
         callback.onComplete("taken");
         return;
       }
@@ -297,22 +411,22 @@ public final class AuthManager {
 
   public static void login (Context context, String username, String password, Callback callback) {
     final Context appContext = context.getApplicationContext();
-    read(appContext, "users/" + username, (snapshot, error) -> {
+    read(appContext, "users/" + username, (value, error) -> {
       if (error != null) {
         callback.onComplete(error);
         return;
       }
-      if (snapshot == null || !snapshot.exists()) {
+      if (value == null) {
         callback.onComplete("noUser");
         return;
       }
-      String stored = snapshot.child("pass").getValue(String.class);
-      if (stored == null || !stored.equals(hash(username, password))) {
+      String stored = value.optString("pass", "");
+      if (!stored.equals(hash(username, password))) {
         callback.onComplete("wrongPass");
         return;
       }
-      String name = snapshot.child("name").getValue(String.class);
-      saveSession(appContext, username, name != null ? name : username);
+      String name = value.optString("name", username);
+      saveSession(appContext, username, name);
       callback.onComplete(null);
     });
   }
@@ -321,26 +435,25 @@ public final class AuthManager {
 
   public static void fetchMessages (String dialogId, MessagesCallback callback) {
     final Context appContext = contextFallback();
-    read(appContext, "messages/" + dialogId, (snapshot, error) -> {
+    read(appContext, "messages/" + dialogId, (value, error) -> {
       if (error != null) {
         callback.onMessages(null, error);
         return;
       }
       List<Message> messages = new ArrayList<>();
-      if (snapshot != null && snapshot.exists()) {
-        for (DataSnapshot item : snapshot.getChildren()) {
-          String text = item.child("t").getValue(String.class);
+      if (value != null) {
+        Iterator<String> keys = value.keys();
+        while (keys.hasNext()) {
+          String id = keys.next();
+          JSONObject item = value.optJSONObject(id);
+          if (item == null) {
+            continue;
+          }
+          String text = item.optString("t", null);
           if (text == null) {
             continue;
           }
-          Long time = item.child("ts").getValue(Long.class);
-          messages.add(new Message(
-            item.getKey(),
-            item.child("u").getValue(String.class),
-            item.child("n").getValue(String.class),
-            text,
-            time != null ? time : 0
-          ));
+          messages.add(new Message(id, item.optString("u", null), item.optString("n", null), text, item.optLong("ts", 0)));
         }
       }
       messages.sort((a, b) -> Long.compare(a.time, b.time));
@@ -355,22 +468,26 @@ public final class AuthManager {
       callback.onDialogs(new ArrayList<>(), null);
       return;
     }
-    read(appContext, "userDialogs/" + me, (snapshot, error) -> {
+    read(appContext, "userDialogs/" + me, (value, error) -> {
       if (error != null) {
         callback.onDialogs(null, error);
         return;
       }
       List<Dialog> dialogs = new ArrayList<>();
-      if (snapshot != null && snapshot.exists()) {
-        for (DataSnapshot item : snapshot.getChildren()) {
-          Long time = item.child("ts").getValue(Long.class);
-          String title = item.child("title").getValue(String.class);
+      if (value != null) {
+        Iterator<String> keys = value.keys();
+        while (keys.hasNext()) {
+          String id = keys.next();
+          JSONObject item = value.optJSONObject(id);
+          if (item == null) {
+            continue;
+          }
           dialogs.add(new Dialog(
-            item.getKey(),
-            title != null ? title : item.getKey(),
-            item.child("last").getValue(String.class),
-            item.child("peer").getValue(String.class),
-            time != null ? time : 0
+            id,
+            item.optString("title", id),
+            item.optString("last", ""),
+            item.optString("peer", null),
+            item.optLong("ts", 0)
           ));
         }
       }
@@ -380,36 +497,33 @@ public final class AuthManager {
   }
 
   public static void fetchUsers (UsersCallback callback) {
-    read(contextFallback(), "users", (snapshot, error) -> {
-      if (error != null || snapshot == null) {
-        callback.onUsers(null, error != null ? error : "network");
+    Context context = cachedContext;
+    if (context == null) {
+      callback.onUsers(new ArrayList<>(), null);
+      return;
+    }
+    read(context, "users", (value, error) -> {
+      if (error != null) {
+        callback.onUsers(null, error);
         return;
       }
       List<User> users = new ArrayList<>();
-      for (DataSnapshot item : snapshot.getChildren()) {
-        String name = item.child("name").getValue(String.class);
-        users.add(new User(item.getKey(), name != null ? name : ""));
+      if (value != null) {
+        Iterator<String> keys = value.keys();
+        while (keys.hasNext()) {
+          String username = keys.next();
+          JSONObject item = value.optJSONObject(username);
+          users.add(new User(username, item != null ? item.optString("name", "") : ""));
+        }
       }
       users.sort((a, b) -> a.username.compareTo(b.username));
       callback.onUsers(users, null);
     });
   }
 
-  /**
-   * The Firebase SDK needs an application context; it is remembered on the
-   * first initialisation so helpers without a Context argument can still use it.
-   */
-  private static Context cachedContext;
-
-  private static void remember (Context context) {
-    if (cachedContext == null) {
-      cachedContext = context.getApplicationContext();
-    }
-  }
-
   private static Context contextFallback () {
     if (cachedContext == null) {
-      throw new IllegalArgumentException("Firebase is not initialised yet");
+      throw new IllegalStateException("AuthManager.firebase() must be called first");
     }
     return cachedContext;
   }
@@ -417,19 +531,18 @@ public final class AuthManager {
   /** Makes sure both sides have an inbox entry for the dialog. Best effort. */
   public static void ensureDialogAsync (Context context, String dialogId, String peerUsername, String peerTitle) {
     final Context appContext = context.getApplicationContext();
-    remember(appContext);
     String me = username(appContext);
     String myName = displayName(appContext);
     if (me == null || peerUsername == null) {
       return;
     }
-    read(appContext, "userDialogs/" + me + "/" + dialogId, (snapshot, error) -> {
-      if (error == null && (snapshot == null || !snapshot.exists())) {
+    read(appContext, "userDialogs/" + me + "/" + dialogId, (value, error) -> {
+      if (error == null && value == null) {
         putInbox(appContext, me, dialogId, peerTitle, "", 0, peerUsername);
       }
     });
-    read(appContext, "userDialogs/" + peerUsername + "/" + dialogId, (snapshot, error) -> {
-      if (error == null && (snapshot == null || !snapshot.exists())) {
+    read(appContext, "userDialogs/" + peerUsername + "/" + dialogId, (value, error) -> {
+      if (error == null && value == null) {
         putInbox(appContext, peerUsername, dialogId, myName != null ? myName : me, "", 0, me);
       }
     });
@@ -437,7 +550,6 @@ public final class AuthManager {
 
   public static void sendMessage (Context context, String dialogId, String peerUsername, String peerTitle, String text, Callback callback) {
     final Context appContext = context.getApplicationContext();
-    remember(appContext);
     String me = username(appContext);
     String myName = displayName(appContext);
     long ts = System.currentTimeMillis();
@@ -446,21 +558,49 @@ public final class AuthManager {
     message.put("n", myName);
     message.put("t", text);
     message.put("ts", ts);
-    try {
-      ref(appContext, "messages/" + dialogId).push().setValue(message, (error, reference) -> {
-        if (error != null) {
-          ConnectionLog.add("Firebase: сообщение не отправлено — %s", error.getMessage());
-          callback.onComplete("network");
-          return;
-        }
-        putInbox(appContext, me, dialogId, peerTitle, text, ts, peerUsername);
-        putInbox(appContext, peerUsername, dialogId, myName != null ? myName : me, text, ts, me);
-        callback.onComplete(null);
-      });
-    } catch (Throwable t) {
-      ConnectionLog.add("Firebase: сбой отправки — %s", t);
-      callback.onComplete("network");
+    final Runnable delivered = () -> {
+      putInbox(appContext, me, dialogId, peerTitle, text, ts, peerUsername);
+      putInbox(appContext, peerUsername, dialogId, myName != null ? myName : me, text, ts, me);
+      callback.onComplete(null);
+    };
+    if (sdkAvailable && database != null) {
+      try {
+        database.getReference().child("messages").child(dialogId).push().setValue(message, (error, reference) -> {
+          if (error != null) {
+            ConnectionLog.add("Firebase SDK: \u0441\u043e\u043e\u0431\u0449\u0435\u043d\u0438\u0435 \u043d\u0435 \u043e\u0442\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u043e (%s) \u2014 \u043f\u0440\u043e\u0431\u0443\u044e REST", error.getMessage());
+            restPush(appContext, dialogId, new JSONObject(message), callback, delivered);
+          } else {
+            ConnectionLog.add("Firebase SDK: \u0441\u043e\u043e\u0431\u0449\u0435\u043d\u0438\u0435 \u043e\u0442\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u043e");
+            delivered.run();
+          }
+        });
+        return;
+      } catch (Throwable t) {
+        ConnectionLog.add("Firebase SDK: \u0441\u0431\u043e\u0439 \u043e\u0442\u043f\u0440\u0430\u0432\u043a\u0438 (%s) \u2014 \u043f\u0440\u043e\u0431\u0443\u044e REST", t);
+      }
     }
+    restPush(appContext, dialogId, new JSONObject(message), callback, delivered);
+  }
+
+  private static void restPush (final Context context, final String dialogId, final JSONObject message, final Callback callback, final Runnable delivered) {
+    IO.execute(() -> {
+      String error = null;
+      try {
+        request(DB_URL + "/messages/" + dialogId + ".json", "POST", message.toString());
+        ConnectionLog.add("Firebase REST: \u0441\u043e\u043e\u0431\u0449\u0435\u043d\u0438\u0435 \u043e\u0442\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u043e");
+      } catch (Throwable t) {
+        error = "network";
+        ConnectionLog.add("Firebase REST: \u043e\u0448\u0438\u0431\u043a\u0430 \u043e\u0442\u043f\u0440\u0430\u0432\u043a\u0438 (%s)", t);
+      }
+      final String err = error;
+      MAIN.post(() -> {
+        if (err == null) {
+          delivered.run();
+        } else {
+          callback.onComplete(err);
+        }
+      });
+    });
   }
 
   private static void putInbox (Context context, String owner, String dialogId, String title, String last, long ts, String peer) {
@@ -472,24 +612,23 @@ public final class AuthManager {
     entry.put("last", last);
     entry.put("ts", ts);
     entry.put("peer", peer);
-    ref(context, "userDialogs/" + owner + "/" + dialogId).setValue(entry, (error, reference) -> {
+    write(context, "userDialogs/" + owner + "/" + dialogId, entry, error -> {
       if (error != null) {
-        ConnectionLog.add("Firebase: ошибка списка чатов — %s", error.getMessage());
+        ConnectionLog.add("Firebase: \u043d\u0435 \u043e\u0431\u043d\u043e\u0432\u0438\u043b\u0441\u044f \u0441\u043f\u0438\u0441\u043e\u043a \u0447\u0430\u0442\u043e\u0432 (%s)", error);
       }
     });
   }
 
-  /** Verifies that our Firebase database is reachable; result goes to the on-screen log. */
+  /** Verifies that our Firebase database is reachable; the result goes to the on-screen log. */
   public static void probe (Context context) {
     final Context appContext = context.getApplicationContext();
-    remember(appContext);
-    ConnectionLog.add("Firebase: проверяю базу %s…", PROJECT_ID);
-    read(appContext, "users", (snapshot, error) -> {
+    ConnectionLog.add("Firebase: \u043f\u0440\u043e\u0432\u0435\u0440\u044f\u044e \u0431\u0430\u0437\u0443 %s\u2026", PROJECT_ID);
+    read(appContext, "users", (value, error) -> {
       if (error != null) {
-        ConnectionLog.add("Firebase: БАЗА НЕДОСТУПНА — %s", error);
+        ConnectionLog.add("Firebase: \u0411\u0410\u0417\u0410 \u041d\u0415\u0414\u041e\u0421\u0422\u0423\u041f\u041d\u0410 \u2014 %s", error);
       } else {
-        long count = snapshot != null ? snapshot.getChildrenCount() : 0;
-        ConnectionLog.add("Firebase: база доступна, аккаунтов в ней: %d", count);
+        int count = value != null ? value.length() : 0;
+        ConnectionLog.add("Firebase: \u0431\u0430\u0437\u0430 \u0434\u043e\u0441\u0442\u0443\u043f\u043d\u0430, \u0430\u043a\u043a\u0430\u0443\u043d\u0442\u043e\u0432: %d", count);
       }
     });
   }
