@@ -15,7 +15,6 @@
 package org.thunderdog.challegram.ui;
 
 import android.content.Context;
-import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -50,8 +49,6 @@ import org.thunderdog.challegram.BuildConfig;
 import org.thunderdog.challegram.Log;
 import org.thunderdog.challegram.MainActivity;
 import org.thunderdog.challegram.N;
-import org.thunderdog.challegram.auth.AuthActivity;
-import org.thunderdog.challegram.auth.AuthManager;
 import org.thunderdog.challegram.R;
 import org.thunderdog.challegram.U;
 import org.thunderdog.challegram.config.Config;
@@ -669,24 +666,7 @@ public class IntroController extends ViewController<Void> implements GLSurfaceVi
    *
    * @param useFallbackLanguage Determines whether to use {@link #fallbackLanguage} or {@link #displayLanguage}
    */
-  /**
-   * First run (Firebase gate): skip everything that would talk to Telegram's
-   * servers (language pack download, passkey prefetch, phone screen) and open
-   * our registration form right away.
-   *
-   * @return true when the gate handled the request
-   */
-  private boolean openFirebaseGateLogin () {
-    if (context instanceof MainActivity && ((MainActivity) context).isFirebaseGate() && !AuthManager.isLoggedIn(context)) {
-      context.startActivity(new Intent(context, AuthActivity.class).putExtra("form", true));
-      return true;
-    }
-    return false;
-  }
-
   private void requestLogin (boolean useFallbackLanguage) {
-    if (openFirebaseGateLogin())
-      return;
     LanguageState language = useFallbackLanguage ? fallbackLanguage : displayLanguage;
     if (this.loginRequest != null && this.loginRequest.language.equals(language))
       return;
@@ -763,8 +743,23 @@ public class IntroController extends ViewController<Void> implements GLSurfaceVi
         });
       }
       request.language.load(getTdlib());
-      // Note: the bad-connection popup with the Proxy button was removed on
-      // purpose — the login flow waits quietly instead of pushing proxy UI.
+      CancellableRunnable runnable = new CancellableRunnable() {
+        @Override
+        public void act () {
+          if (!request.isCancelled && !isDestroyed()) {
+            if (request.isDisplayingPopup(WINDOW_TYPE_NETWORK_BAD))
+              return;
+            PopupLayout popupLayout = showBadConnectionPopup(request);
+            if (popupLayout != null) {
+              request.setPopup(popupLayout, WINDOW_TYPE_NETWORK_BAD);
+            } else {
+              request.needRetryOnFocus = true;
+            }
+          }
+        }
+      };
+      request.setConnectionWarning(runnable);
+      getTdlib().ui().postDelayed(runnable, getTdlib().calculateConnectionTimeoutMs(BAD_CONNECTION_TIMEOUT));
       return;
     }
 
@@ -779,12 +774,7 @@ public class IntroController extends ViewController<Void> implements GLSurfaceVi
     checkInProgress();
 
     // Step #5: Open sign-in screen
-    if (context instanceof MainActivity && ((MainActivity) context).isFirebaseGate() && !AuthManager.isLoggedIn(context)) {
-      // First run: our Firebase registration (username, our servers) instead of the phone screen.
-      context.startActivity(new Intent(context, AuthActivity.class).putExtra("form", true));
-    } else {
-      navigateTo(new PhoneController(context, getTdlib()));
-    }
+    navigateTo(new PhoneController(context, getTdlib()));
   }
 
   private void initLanguages () {
