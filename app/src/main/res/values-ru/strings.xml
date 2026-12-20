@@ -13,7 +13,6 @@
   <!-- Firebase messenger screens -->
   <string name="dialog_title">Чаты</string>
   <string name="dialog_search_btn">Поиск</string>
-  <string name="dialog_telegram">Telegram</string>
   <string name="account_title">Аккаунт</string>
   <string name="account_server">Ваш аккаунт хранится в нашем Firebase (telefer-1e5bf)</string>
   <string name="dialog_empty">Пока нет чатов — найдите кого-нибудь через поиск!</string>

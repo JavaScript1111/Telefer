@@ -27,7 +27,6 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.thunderdog.challegram.R;
-import org.thunderdog.challegram.telegram.TdlibManager;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -72,22 +71,15 @@ public class DialogsActivity extends Activity {
       finish();
       return;
     }
-    // Warm up the Telegram side in the background so pressing the Telegram
-    // button lands on a connection that is already being established.
-    TdlibManager.instance().currentAccount().tdlib().wakeUp();
     setContentView(R.layout.activity_dialogs);
 
     list = findViewById(R.id.dialogList);
     emptyView = findViewById(R.id.dialogEmpty);
     TextView searchView = findViewById(R.id.dialogSearch);
-    TextView telegramView = findViewById(R.id.dialogTelegram);
     View avatarView = findViewById(R.id.dialogAvatar);
     TextView initialView = findViewById(R.id.dialogAvatarInitial);
 
     searchView.setOnClickListener(v -> startActivity(new Intent(this, SearchActivity.class)));
-    // The full Telegram client (groups, channels, media, calls UI, …) stays
-    // in the app and is reachable from here; its own servers are untouched.
-    telegramView.setOnClickListener(v -> startActivity(new Intent(this, org.thunderdog.challegram.MainActivity.class)));
     // The account avatar opens the Firebase account screen.
     avatarView.setOnClickListener(v -> startActivity(new Intent(this, AccountActivity.class)));
     String name = AuthManager.displayName(this);

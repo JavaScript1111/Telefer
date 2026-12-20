@@ -29,15 +29,6 @@
       android:layout_height="1dp"
       android:layout_weight="1" />
 
-    <TextView
-      android:id="@+id/dialogTelegram"
-      android:layout_width="wrap_content"
-      android:layout_height="wrap_content"
-      android:padding="10dp"
-      android:text="@string/dialog_telegram"
-      android:textColor="#6AB7FF"
-      android:textSize="14sp" />
-
     <FrameLayout
       android:id="@+id/dialogAvatar"
       android:layout_width="32dp"

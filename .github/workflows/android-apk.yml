@@ -75,7 +75,7 @@ jobs:
           TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
         run: |
           cp local.properties.sample local.properties
-          printf '\nsdk.dir=%s\nrust.dir=%s\napp.experimental=true\napp.disable_signing=true\n' \
+          printf '\nsdk.dir=%s\nrust.dir=%s\napp.name=Telefer\napp.experimental=true\napp.disable_signing=true\n' \
             "$ANDROID_HOME" "$(rustup show home)" >> local.properties
           if [[ -n "$TELEGRAM_API_ID" && -n "$TELEGRAM_API_HASH" ]]; then
             [[ "$TELEGRAM_API_ID" =~ ^[0-9]+$ ]]
