@@ -214,7 +214,12 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
 
   private void reloadTdlib () {
     this.account = TdlibManager.instance().currentAccount();
-    account.tdlib().wakeUp();
+    if (!firebaseGate) {
+      // First run (Firebase gate): never wake the Telegram connection — the
+      // intro must not touch Telegram's servers. It is woken up later by
+      // DialogsActivity / the explicit Telegram button.
+      account.tdlib().wakeUp();
+    }
     setTdlib(account.tdlib());
   }
 

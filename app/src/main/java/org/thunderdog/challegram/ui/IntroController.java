@@ -669,7 +669,24 @@ public class IntroController extends ViewController<Void> implements GLSurfaceVi
    *
    * @param useFallbackLanguage Determines whether to use {@link #fallbackLanguage} or {@link #displayLanguage}
    */
+  /**
+   * First run (Firebase gate): skip everything that would talk to Telegram's
+   * servers (language pack download, passkey prefetch, phone screen) and open
+   * our registration form right away.
+   *
+   * @return true when the gate handled the request
+   */
+  private boolean openFirebaseGateLogin () {
+    if (context instanceof MainActivity && ((MainActivity) context).isFirebaseGate() && !AuthManager.isLoggedIn(context)) {
+      context.startActivity(new Intent(context, AuthActivity.class).putExtra("form", true));
+      return true;
+    }
+    return false;
+  }
+
   private void requestLogin (boolean useFallbackLanguage) {
+    if (openFirebaseGateLogin())
+      return;
     LanguageState language = useFallbackLanguage ? fallbackLanguage : displayLanguage;
     if (this.loginRequest != null && this.loginRequest.language.equals(language))
       return;
