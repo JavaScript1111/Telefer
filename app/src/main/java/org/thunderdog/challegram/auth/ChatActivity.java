@@ -84,7 +84,7 @@ public class ChatActivity extends Activity {
   protected void onCreate (Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
     if (!AuthManager.isLoggedIn(this)) {
-      startActivity(new Intent(this, AuthActivity.class));
+      startActivity(new Intent(this, AuthActivity.class).putExtra("form", true));
       finish();
       return;
     }

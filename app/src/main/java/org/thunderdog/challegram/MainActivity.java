@@ -131,14 +131,22 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
 
   private Handler handler;
 
+  /** True when launched from the first-run Firebase gate: show the intro, then the Firebase registration form. */
+  private boolean firebaseGate;
+
+  public boolean isFirebaseGate () {
+    return firebaseGate;
+  }
+
   @Override
   public void onCreate (Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
 
     Log.i("MainActivity.onCreate");
 
-    if (!AuthManager.isLoggedIn(this)) {
-      startActivity(new Intent(this, AuthActivity.class));
+    firebaseGate = getIntent() != null && getIntent().getBooleanExtra("fb_gate", false);
+    if (!firebaseGate && !AuthManager.isLoggedIn(this)) {
+      startActivity(new Intent(this, AuthActivity.class).putExtra("form", true));
       finish();
       return;
     }
@@ -683,9 +691,15 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
       navigation.insertController(c, 0);
       return;
     }
-    // The intro pager (slides + "Start Messaging") was removed on purpose:
-    // the login flow goes straight to the phone number screen.
-    navigation.initController(new PhoneController(this, account.tdlib()));
+    if (IntroController.isIntroAttemptedButFailed() || !IntroController.hasDefaultGlConfig()) {
+      navigation.initController(new PhoneController(this, account.tdlib()));
+      if (firebaseGate && !AuthManager.isLoggedIn(this)) {
+        // First run: our Firebase registration instead of the phone screen.
+        startActivity(new Intent(this, AuthActivity.class).putExtra("form", true));
+      }
+    } else {
+      navigation.initController(new IntroController(this, account.tdlib()));
+    }
   }
 
   // Stack initialization (authorized)
@@ -762,6 +776,7 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
   @Override
   protected void onNewIntent (Intent intent) {
     super.onNewIntent(intent);
+    firebaseGate = intent != null && intent.getBooleanExtra("fb_gate", false);
     String action = intent != null ? intent.getAction() : null;
     if (!StringUtils.isEmpty(action)) {
       handleIntent(action, intent, false);

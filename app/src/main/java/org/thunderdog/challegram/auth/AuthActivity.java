@@ -54,6 +54,15 @@ public class AuthActivity extends Activity {
       openDialogs();
       return;
     }
+    boolean formOnly = getIntent() != null && getIntent().getBooleanExtra("form", false);
+    if (!formOnly) {
+      // First run: show Telegram's real intro screen first ("Start Messaging");
+      // the fb_gate flag keeps MainActivity on the intro and routes its sign-in
+      // step back to this form (username + password, our Firebase servers).
+      startActivity(new Intent(this, org.thunderdog.challegram.MainActivity.class).putExtra("fb_gate", true));
+      finish();
+      return;
+    }
     setContentView(R.layout.activity_auth);
     if (savedInstanceState != null) {
       mode = savedInstanceState.getInt("mode", MODE_LOGIN);
@@ -179,7 +188,11 @@ public class AuthActivity extends Activity {
   }
 
   private void openDialogs () {
-    startActivity(new Intent(this, DialogsActivity.class));
+    Intent intent = new Intent(this, DialogsActivity.class);
+    // Drop the intro/registration activities below: the chats list becomes
+    // the root of the task after a successful sign in.
+    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+    startActivity(intent);
     finish();
   }
 }

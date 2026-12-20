@@ -1,23 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <!-- Firebase auth gate (AuthActivity) -->
-  <string name="auth_subtitle_login">Вход в аккаунт</string>
-  <string name="auth_subtitle_register">Новый аккаунт</string>
-  <string name="auth_name_hint">Имя</string>
-  <string name="auth_username_hint">Юзернейм</string>
-  <string name="auth_password_hint">Пароль</string>
-  <string name="auth_btn_login">Войти</string>
-  <string name="auth_btn_register">Создать аккаунт</string>
-  <string name="auth_to_register">Создать аккаунт</string>
-  <string name="auth_to_login">Уже есть аккаунт</string>
-  <string name="auth_wait">Подождите…</string>
-  <string name="auth_err_empty_fields">Заполните все поля</string>
-  <string name="auth_err_bad_username">Юзернейм: 3–32 символа, a–z, 0–9, _</string>
-  <string name="auth_err_short_password">Пароль должен быть не короче 4 символов</string>
-  <string name="auth_err_taken">Этот юзернейм уже занят</string>
-  <string name="auth_err_no_user">Пользователь не найден</string>
-  <string name="auth_err_wrong_pass">Неверный пароль</string>
-  <string name="auth_err_network">Нет связи с сервером</string>
+  <!-- The registration form (AuthActivity) is intentionally English-only:
+       its strings live in the default values/ and are used as the fallback. -->
 
   <!-- Firebase chat (ChatActivity) -->
   <string name="chat_title">Общение</string>

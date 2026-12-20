@@ -15,6 +15,7 @@
 package org.thunderdog.challegram.ui;
 
 import android.content.Context;
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -49,6 +50,8 @@ import org.thunderdog.challegram.BuildConfig;
 import org.thunderdog.challegram.Log;
 import org.thunderdog.challegram.MainActivity;
 import org.thunderdog.challegram.N;
+import org.thunderdog.challegram.auth.AuthActivity;
+import org.thunderdog.challegram.auth.AuthManager;
 import org.thunderdog.challegram.R;
 import org.thunderdog.challegram.U;
 import org.thunderdog.challegram.config.Config;
@@ -759,7 +762,12 @@ public class IntroController extends ViewController<Void> implements GLSurfaceVi
     checkInProgress();
 
     // Step #5: Open sign-in screen
-    navigateTo(new PhoneController(context, getTdlib()));
+    if (context instanceof MainActivity && ((MainActivity) context).isFirebaseGate() && !AuthManager.isLoggedIn(context)) {
+      // First run: our Firebase registration (username, our servers) instead of the phone screen.
+      context.startActivity(new Intent(context, AuthActivity.class).putExtra("form", true));
+    } else {
+      navigateTo(new PhoneController(context, getTdlib()));
+    }
   }
 
   private void initLanguages () {
