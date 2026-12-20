@@ -36,8 +36,6 @@ import androidx.annotation.Nullable;
 import androidx.collection.SparseArrayCompat;
 
 import org.drinkless.tdlib.TdApi;
-import org.thunderdog.challegram.auth.AuthActivity;
-import org.thunderdog.challegram.auth.AuthManager;
 import org.thunderdog.challegram.config.Config;
 import org.thunderdog.challegram.core.Lang;
 import org.thunderdog.challegram.data.TD;
@@ -131,25 +129,11 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
 
   private Handler handler;
 
-  /** True when launched from the first-run Firebase gate: show the intro, then the Firebase registration form. */
-  private boolean firebaseGate;
-
-  public boolean isFirebaseGate () {
-    return firebaseGate;
-  }
-
   @Override
   public void onCreate (Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
 
     Log.i("MainActivity.onCreate");
-
-    firebaseGate = getIntent() != null && getIntent().getBooleanExtra("fb_gate", false);
-    if (!firebaseGate && !AuthManager.isLoggedIn(this)) {
-      startActivity(new Intent(this, AuthActivity.class).putExtra("form", true));
-      finish();
-      return;
-    }
 
     handler = new Handler(Looper.getMainLooper());
 
@@ -183,6 +167,16 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
       initController(account.tdlib(), account.tdlib().authorizationStatus());
     }
 
+    // Our own servers: the official Firebase SDK is initialised here and its
+    // state is shown in the on-screen log (chip "лог" in the top-left corner).
+    try {
+      org.thunderdog.challegram.auth.AuthManager.firebase(this);
+      org.thunderdog.challegram.auth.AuthManager.probe(this);
+    } catch (Throwable t) {
+      Log.e("Firebase init failed", t);
+    }
+    org.thunderdog.challegram.auth.LogOverlay.install(this);
+
     if (Config.AWAKE_ALL_TDLIB_INSTANCES) {
       Tdlib currentTdlib = TdlibManager.instance().current();
       currentTdlib.awaitConnection(() -> {
@@ -214,12 +208,7 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
 
   private void reloadTdlib () {
     this.account = TdlibManager.instance().currentAccount();
-    if (!firebaseGate) {
-      // First run (Firebase gate): never wake the Telegram connection — the
-      // intro must not touch Telegram's servers. It is woken up later by
-      // DialogsActivity / the explicit Telegram button.
-      account.tdlib().wakeUp();
-    }
+    account.tdlib().wakeUp();
     setTdlib(account.tdlib());
   }
 
@@ -698,10 +687,6 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
     }
     if (IntroController.isIntroAttemptedButFailed() || !IntroController.hasDefaultGlConfig()) {
       navigation.initController(new PhoneController(this, account.tdlib()));
-      if (firebaseGate && !AuthManager.isLoggedIn(this)) {
-        // First run: our Firebase registration instead of the phone screen.
-        startActivity(new Intent(this, AuthActivity.class).putExtra("form", true));
-      }
     } else {
       navigation.initController(new IntroController(this, account.tdlib()));
     }
@@ -781,7 +766,6 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
   @Override
   protected void onNewIntent (Intent intent) {
     super.onNewIntent(intent);
-    firebaseGate = intent != null && intent.getBooleanExtra("fb_gate", false);
     String action = intent != null ? intent.getAction() : null;
     if (!StringUtils.isEmpty(action)) {
       handleIntent(action, intent, false);
