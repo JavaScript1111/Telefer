@@ -108,6 +108,19 @@ public final class ConnectionLog {
   }
 
   @NonNull
+  public static String authorizationStatusName (int status) {
+    switch (status) {
+      case Tdlib.Status.UNAUTHORIZED:
+        return "\u043d\u0435 \u0430\u0432\u0442\u043e\u0440\u0438\u0437\u043e\u0432\u0430\u043d";
+      case Tdlib.Status.READY:
+        return "\u0433\u043e\u0442\u043e\u0432";
+      case Tdlib.Status.UNKNOWN:
+      default:
+        return "\u043d\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043d\u043e";
+    }
+  }
+
+  @NonNull
   public static String connectionStateName (int state) {
     switch (state) {
       case ConnectionState.CONNECTED:

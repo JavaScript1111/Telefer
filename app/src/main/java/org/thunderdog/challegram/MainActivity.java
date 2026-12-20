@@ -59,6 +59,7 @@ import org.thunderdog.challegram.sync.TemporaryNotification;
 import org.thunderdog.challegram.telegram.AccountSwitchReason;
 import org.thunderdog.challegram.telegram.CallProblems;
 import org.thunderdog.challegram.telegram.ConnectionLog;
+import org.thunderdog.challegram.telegram.ConnectionState;
 import org.thunderdog.challegram.telegram.GlobalAccountListener;
 import org.thunderdog.challegram.telegram.GlobalCountersListener;
 import org.thunderdog.challegram.telegram.GlobalResolvableProblemListener;
@@ -151,6 +152,29 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
     connectionLogHandler.removeCallbacks(connectionLogRefresh);
     connectionLogHandler.postDelayed(connectionLogRefresh, 150);
   };
+  // Periodic heartbeat so something is visible even when TDLib reports nothing
+  private int connectionLogConnectingTicks;
+  private final Runnable connectionLogHeartbeat = new Runnable () {
+    @Override
+    public void run () {
+      Tdlib current = tdlib;
+      if (current != null) {
+        int connectionState = current.connectionState();
+        ConnectionLog.add("\u043f\u0443\u043b\u044c\u0441: \u0432\u0445\u043e\u0434 \u2014 %s, \u0441\u043e\u0435\u0434\u0438\u043d\u0435\u043d\u0438\u0435 \u2014 %s",
+          ConnectionLog.authorizationStatusName(current.authorizationStatus()),
+          ConnectionLog.connectionStateName(connectionState));
+        if (connectionState == ConnectionState.CONNECTING || connectionState == ConnectionState.CONNECTING_TO_PROXY) {
+          connectionLogConnectingTicks++;
+          if (connectionLogConnectingTicks == 6) {
+            ConnectionLog.add("\u26a0 \u0441\u043e\u0435\u0434\u0438\u043d\u0435\u043d\u0438\u0435 \u0432\u0438\u0441\u0438\u0442 30 \u0441\u0435\u043a\u0443\u043d\u0434 \u2014 \u0441\u043c. \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0438 \u0441\u0435\u0442\u0438 \u0432\u044b\u0448\u0435");
+          }
+        } else {
+          connectionLogConnectingTicks = 0;
+        }
+      }
+      connectionLogHandler.postDelayed(connectionLogHeartbeat, 5000);
+    }
+  };
 
   @Override
   public void onCreate (Bundle savedInstanceState) {
@@ -227,7 +251,12 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
       FrameLayout.LayoutParams chipParams = new FrameLayout.LayoutParams(
         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
         Gravity.TOP | Gravity.START);
-      chipParams.topMargin = Screen.dp(6f);
+      int statusBarHeight = 0;
+      int statusBarId = getResources().getIdentifier("status_bar_height", "dimen", "android");
+      if (statusBarId > 0) {
+        statusBarHeight = getResources().getDimensionPixelSize(statusBarId);
+      }
+      chipParams.topMargin = statusBarHeight + Screen.dp(6f);
       chipParams.leftMargin = Screen.dp(6f);
       connectionLogChip.setLayoutParams(chipParams);
       connectionLogChip.setOnClickListener(v -> toggleConnectionLog());
@@ -275,9 +304,11 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
       root.addView(overlay);
 
       ConnectionLog.addListener(connectionLogListener);
+      TelegramReachability.checkAsync();
       ConnectionLog.add("\u0437\u0430\u043f\u0443\u0441\u043a: %s, api_id=%d, TDLib %s",
         BuildConfig.PROJECT_NAME, BuildConfig.TELEGRAM_API_ID, BuildConfig.TDLIB_VERSION);
       refreshConnectionLog();
+      connectionLogHandler.postDelayed(connectionLogHeartbeat, 5000);
     } catch (Throwable t) {
       Log.e("Unable to install connection log overlay", t);
     }
@@ -1955,6 +1986,7 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
   public void onDestroy () {
     ConnectionLog.removeListener(connectionLogListener);
     connectionLogHandler.removeCallbacks(connectionLogRefresh);
+    connectionLogHandler.removeCallbacks(connectionLogHeartbeat);
     TdlibManager.instance().global().removeAccountListener(this);
     TdlibManager.instance().global().removeCountersListener(this);
     TdlibManager.instance().global().removeResolvableProblemAvailabilityListener(this);
