@@ -340,7 +340,9 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
       client.send(tdlib.parameters, result -> {
         long elapsed = SystemClock.uptimeMillis() - time;
         TDLib.Tag.td_init("SetTdlibParameters response in %dms, accountId:%d, ok:%b", elapsed, tdlib.accountId, result.getConstructor() == TdApi.Ok.CONSTRUCTOR);
+        ConnectionLog.add("TDLib: параметры %s (%.0f ms)", result.getConstructor() == TdApi.Ok.CONSTRUCTOR ? "приняты" : "ОТКЛОНЕНЫ", elapsed);
         if (result.getConstructor() == TdApi.Error.CONSTRUCTOR) {
+          ConnectionLog.add("TDLib: ошибка параметров — %s", ConnectionLog.errorName((TdApi.Error) result));
           Tracer.onTdlibFatalError(tdlib, TdApi.SetTdlibParameters.class, (TdApi.Error) result, stackTrace);
         }
         openTimeoutSignal.cancel();
@@ -385,6 +387,7 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
 
     @Override
     public void onException (Throwable e) {
+      ConnectionLog.add("сбой обработчика TDLib: %s", e);
       Tracer.onTdlibHandlerError(e);
     }
 
@@ -399,6 +402,9 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
         if (object instanceof TdApi.Update) {
           tdlib.processUpdate(this, (TdApi.Update) object);
         } else {
+          if (object instanceof TdApi.Error) {
+            ConnectionLog.add("ошибка TDLib: %s", ConnectionLog.errorName((TdApi.Error) object));
+          }
           Log.e("Invalid update type: %s", object);
         }
         if (Log.needMeasureLaunchSpeed()) {
@@ -1324,6 +1330,7 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
     synchronized (dataLock) {
       this.authorizationState = newAuthState;
     }
+    ConnectionLog.add("вход: %s", ConnectionLog.authorizationStateName(newAuthState));
     //noinspection SwitchIntDef
     switch (newAuthState.getConstructor()) {
       case TdApi.AuthorizationStateWaitTdlibParameters.CONSTRUCTOR:
@@ -9521,6 +9528,7 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
     }
 
     if (this.connectionState != state) {
+      ConnectionLog.add("соединение: %s", ConnectionLog.connectionStateName(state));
       int prevState = this.connectionState;
       this.connectionState = state;
       boolean wasConnected =
