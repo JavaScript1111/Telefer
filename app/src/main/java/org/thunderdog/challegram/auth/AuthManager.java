@@ -260,7 +260,12 @@ public final class AuthManager {
         return new JSONObject((Map<?, ?>) value);
       }
       if (value instanceof List) {
-        return new JSONObject((List<?>) value);
+        Map<String, Object> indexed = new HashMap<>();
+        int index = 0;
+        for (Object item : (List<?>) value) {
+          indexed.put(String.valueOf(index++), item);
+        }
+        return new JSONObject(indexed);
       }
       if (value != null) {
         JSONObject single = new JSONObject();
