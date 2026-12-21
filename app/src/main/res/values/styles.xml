@@ -5,6 +5,15 @@
   <style name="DialogTheme" parent="@android:style/Theme.Dialog" />
   <style name="DialogThemeDark" parent="@android:style/Theme.Dialog" />
 
+  <!-- Our screens use Telegram's own dark palette: same background, status and
+       navigation bar colours as the Telegram dark theme. -->
+  <style name="TeleferTheme" parent="@style/AppTheme.Dark">
+    <item name="android:windowBackground">#17212B</item>
+    <item name="android:statusBarColor">#17212B</item>
+    <item name="android:navigationBarColor">#17212B</item>
+    <item name="android:windowNoTitle">true</item>
+  </style>
+
   <style name="WhiteRecyclerTheme" parent="@style/AppTheme" />
 
   <style name="TransparentTheme" parent="@style/AppTheme">

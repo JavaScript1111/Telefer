@@ -370,6 +370,7 @@
 
     <activity
       android:name=".auth.AuthActivity"
+      android:theme="@style/TeleferTheme"
       android:exported="true"
       android:label="@string/AppName"
       android:windowSoftInputMode="adjustResize">
@@ -381,15 +382,19 @@
 
     <activity
       android:name=".auth.DialogsActivity"
+      android:theme="@style/TeleferTheme"
       android:exported="false" />
     <activity
       android:name=".auth.ChatActivity"
+      android:theme="@style/TeleferTheme"
       android:exported="false" />
     <activity
       android:name=".auth.SearchActivity"
+      android:theme="@style/TeleferTheme"
       android:exported="false" />
     <activity
       android:name=".auth.AccountActivity"
+      android:theme="@style/TeleferTheme"
       android:exported="false" />
 
     <activity
