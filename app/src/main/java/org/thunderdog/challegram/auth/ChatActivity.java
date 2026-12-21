@@ -13,6 +13,7 @@ package org.thunderdog.challegram.auth;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -106,10 +107,26 @@ public class ChatActivity extends Activity {
     emptyView = findViewById(R.id.chatEmpty);
     input = findViewById(R.id.chatInput);
     TextView titleView = findViewById(R.id.chatPeerTitle);
-    TextView backView = findViewById(R.id.chatBack);
-    TextView sendView = findViewById(R.id.chatSend);
+    TextView subtitleView = findViewById(R.id.chatPeerSubtitle);
+    View backView = findViewById(R.id.chatBack);
+    View sendView = findViewById(R.id.chatSend);
+    TextView avatarInitial = findViewById(R.id.chatAvatarInitial);
 
     titleView.setText(peerTitle);
+    if (subtitleView != null) {
+      subtitleView.setText(!TextUtils.isEmpty(peerUsername) ? "@" + peerUsername : "");
+    }
+    if (avatarInitial != null) {
+      String letter = !TextUtils.isEmpty(peerTitle) ? peerTitle.substring(0, 1) : "?";
+      avatarInitial.setText(letter.toUpperCase(Locale.getDefault()));
+    }
+    View avatarBg = findViewById(R.id.chatAvatarBg);
+    if (avatarBg != null) {
+      GradientDrawable avatarShape = new GradientDrawable();
+      avatarShape.setShape(GradientDrawable.OVAL);
+      avatarShape.setColor(avatarColor(peerTitle));
+      avatarBg.setBackground(avatarShape);
+    }
     backView.setOnClickListener(v -> finish());
     sendView.setOnClickListener(v -> send());
 
@@ -225,13 +242,22 @@ public class ChatActivity extends Activity {
       }
       if (own) {
         holder.name.setVisibility(View.GONE);
+        holder.avatar.setVisibility(View.INVISIBLE);
       } else {
         holder.name.setVisibility(View.VISIBLE);
         String display = message.name != null && !message.name.isEmpty() ? message.name : "@" + message.username;
         holder.name.setText(display);
+        holder.name.setTextColor(nameColor(message.username != null ? message.username : display));
+        holder.avatar.setVisibility(View.VISIBLE);
+        GradientDrawable avatarShape = new GradientDrawable();
+        avatarShape.setShape(GradientDrawable.OVAL);
+        avatarShape.setColor(avatarColor(display));
+        holder.avatarBg.setBackground(avatarShape);
+        holder.avatarInitial.setText(display.substring(0, 1).toUpperCase(Locale.getDefault()));
       }
       holder.text.setText(message.text);
-      holder.time.setText(message.time > 0 ? TIME_FORMAT.format(new Date(message.time)) : "");
+      String clock = message.time > 0 ? TIME_FORMAT.format(new Date(message.time)) : "";
+      holder.time.setText(own && !clock.isEmpty() ? clock + " \u2713\u2713" : clock);
     }
 
     @Override
@@ -244,6 +270,9 @@ public class ChatActivity extends Activity {
       final TextView name;
       final TextView text;
       final TextView time;
+      final View avatar;
+      final View avatarBg;
+      final TextView avatarInitial;
 
       Holder (@NonNull View itemView) {
         super(itemView);
@@ -251,8 +280,35 @@ public class ChatActivity extends Activity {
         name = itemView.findViewById(R.id.msgName);
         text = itemView.findViewById(R.id.msgText);
         time = itemView.findViewById(R.id.msgTime);
+        avatar = itemView.findViewById(R.id.msgAvatar);
+        avatarBg = itemView.findViewById(R.id.msgAvatarBg);
+        avatarInitial = itemView.findViewById(R.id.msgAvatarInitial);
       }
     }
+  }
+
+  private static final int[] AVATAR_COLORS = {
+    0xFF2B5278, 0xFF3E6B4F, 0xFF6B4F9E, 0xFF9E6B4F, 0xFF4F7C9E, 0xFF8E4F6B
+  };
+
+  private static final int[] NAME_COLORS = {
+    0xFFE87C7C, 0xFF8FD48F, 0xFF7DC4E8, 0xFFE8A87C, 0xFFC8A0E8, 0xFFE8D07C
+  };
+
+  private static int avatarColor (String key) {
+    if (key == null) {
+      return AVATAR_COLORS[0];
+    }
+    int hash = key.hashCode();
+    return AVATAR_COLORS[(hash % AVATAR_COLORS.length + AVATAR_COLORS.length) % AVATAR_COLORS.length];
+  }
+
+  private static int nameColor (String key) {
+    if (key == null) {
+      return NAME_COLORS[0];
+    }
+    int hash = key.hashCode();
+    return NAME_COLORS[(hash % NAME_COLORS.length + NAME_COLORS.length) % NAME_COLORS.length];
   }
 
   private static final SimpleDateFormat TIME_FORMAT = new SimpleDateFormat("HH:mm", Locale.getDefault());

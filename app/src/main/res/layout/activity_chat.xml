@@ -5,36 +5,83 @@
   android:background="#0E1621"
   android:orientation="vertical">
 
+  <!-- Header: round back, avatar, title + subtitle, menu -->
   <LinearLayout
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="#17212B"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingStart="6dp"
-    android:paddingTop="10dp"
-    android:paddingEnd="12dp"
-    android:paddingBottom="10dp">
+    android:paddingStart="8dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="6dp"
+    android:paddingBottom="8dp">
 
-    <TextView
+    <ImageView
       android:id="@+id/chatBack"
-      android:layout_width="44dp"
+      android:layout_width="40dp"
       android:layout_height="40dp"
-      android:gravity="center"
-      android:text="←"
-      android:textColor="#FFFFFF"
-      android:textSize="20sp" />
+      android:background="@drawable/chat_round_button"
+      android:contentDescription="@string/chat_hint"
+      android:padding="9dp"
+      android:src="@drawable/ic_back" />
 
-    <TextView
-      android:id="@+id/chatPeerTitle"
+    <FrameLayout
+      android:id="@+id/chatAvatar"
+      android:layout_width="38dp"
+      android:layout_height="38dp"
+      android:layout_marginStart="10dp">
+
+      <View
+        android:id="@+id/chatAvatarBg"
+        android:layout_width="38dp"
+        android:layout_height="38dp" />
+
+      <TextView
+        android:id="@+id/chatAvatarInitial"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:textColor="#FFFFFF"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+
+    </FrameLayout>
+
+    <LinearLayout
       android:layout_width="0dp"
       android:layout_height="wrap_content"
+      android:layout_marginStart="10dp"
       android:layout_weight="1"
-      android:ellipsize="end"
-      android:maxLines="1"
-      android:textColor="#FFFFFF"
-      android:textSize="16sp"
-      android:textStyle="bold" />
+      android:orientation="vertical">
+
+      <TextView
+        android:id="@+id/chatPeerTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="#FFFFFF"
+        android:textSize="17sp"
+        android:textStyle="bold" />
+
+      <TextView
+        android:id="@+id/chatPeerSubtitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="#8A9BA8"
+        android:textSize="13sp" />
+
+    </LinearLayout>
+
+    <ImageView
+      android:layout_width="40dp"
+      android:layout_height="40dp"
+      android:contentDescription="@string/chat_hint"
+      android:padding="8dp"
+      android:src="@drawable/ic_more" />
 
   </LinearLayout>
 
@@ -65,21 +112,31 @@
 
   </FrameLayout>
 
+  <!-- Input bar: message field, camera, attach, send -->
   <LinearLayout
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="#17212B"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingStart="10dp"
-    android:paddingTop="8dp"
-    android:paddingEnd="10dp"
-    android:paddingBottom="8dp">
+    android:paddingStart="8dp"
+    android:paddingTop="6dp"
+    android:paddingEnd="8dp"
+    android:paddingBottom="6dp">
+
+    <ImageView
+      android:layout_width="34dp"
+      android:layout_height="34dp"
+      android:contentDescription="@string/chat_hint"
+      android:padding="7dp"
+      android:src="@drawable/ic_camera" />
 
     <EditText
       android:id="@+id/chatInput"
       android:layout_width="0dp"
-      android:layout_height="wrap_content"
+      android:layout_height="44dp"
+      android:layout_marginStart="4dp"
+      android:layout_marginEnd="4dp"
       android:layout_weight="1"
       android:background="@drawable/auth_field"
       android:hint="@string/chat_hint"
@@ -88,25 +145,26 @@
       android:inputType="text"
       android:maxLines="1"
       android:paddingStart="14dp"
-      android:paddingTop="11dp"
       android:paddingEnd="14dp"
-      android:paddingBottom="11dp"
       android:textColor="#FFFFFF"
       android:textColorHint="#7A8A99"
-      android:textSize="15sp" />
+      android:textSize="16sp" />
 
-    <Button
-      android:id="@+id/chatSend"
-      android:layout_width="46dp"
-      android:layout_height="44dp"
-      android:layout_marginStart="8dp"
-      android:background="@drawable/auth_button"
+    <ImageView
+      android:layout_width="34dp"
+      android:layout_height="34dp"
       android:contentDescription="@string/chat_hint"
-      android:padding="0dp"
-      android:text="→"
-      android:textColor="#FFFFFF"
-      android:textSize="18sp"
-      android:textStyle="bold" />
+      android:padding="7dp"
+      android:src="@drawable/ic_attach" />
+
+    <ImageView
+      android:id="@+id/chatSend"
+      android:layout_width="44dp"
+      android:layout_height="44dp"
+      android:background="@drawable/chat_send_button"
+      android:contentDescription="@string/chat_hint"
+      android:padding="10dp"
+      android:src="@drawable/ic_send" />
 
   </LinearLayout>
 
