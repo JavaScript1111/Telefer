@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="#17212B"
+  android:fillViewport="true">
+
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:paddingStart="28dp"
+    android:paddingTop="36dp"
+    android:paddingEnd="28dp"
+    android:paddingBottom="24dp">
+
+    <ImageView
+      android:layout_width="84dp"
+      android:layout_height="84dp"
+      android:contentDescription="@string/AppName"
+      android:src="@mipmap/app_launcher" />
+
+    <TextView
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="16dp"
+      android:text="@string/AppName"
+      android:textColor="#FFFFFF"
+      android:textSize="26sp"
+      android:textStyle="bold" />
+
+    <TextView
+      android:id="@+id/authSubtitle"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="6dp"
+      android:gravity="center"
+      android:text="@string/auth_subtitle_signin"
+      android:textColor="#8A9BA8"
+      android:textSize="14sp" />
+
+    <EditText
+      android:id="@+id/authUsername"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="22dp"
+      android:background="@drawable/auth_field"
+      android:hint="@string/auth_hint_username"
+      android:inputType="text"
+      android:maxLength="32"
+      android:paddingStart="16dp"
+      android:paddingTop="14dp"
+      android:paddingEnd="16dp"
+      android:paddingBottom="14dp"
+      android:singleLine="true"
+      android:textColor="#FFFFFF"
+      android:textColorHint="#7A8A99"
+      android:textSize="16sp" />
+
+    <EditText
+      android:id="@+id/authPassword"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="10dp"
+      android:background="@drawable/auth_field"
+      android:hint="@string/auth_hint_password"
+      android:inputType="textPassword"
+      android:paddingStart="16dp"
+      android:paddingTop="14dp"
+      android:paddingEnd="16dp"
+      android:paddingBottom="14dp"
+      android:singleLine="true"
+      android:textColor="#FFFFFF"
+      android:textColorHint="#7A8A99"
+      android:textSize="16sp" />
+
+    <EditText
+      android:id="@+id/authPassword2"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="10dp"
+      android:background="@drawable/auth_field"
+      android:hint="@string/auth_hint_password2"
+      android:inputType="textPassword"
+      android:paddingStart="16dp"
+      android:paddingTop="14dp"
+      android:paddingEnd="16dp"
+      android:paddingBottom="14dp"
+      android:singleLine="true"
+      android:textColor="#FFFFFF"
+      android:textColorHint="#7A8A99"
+      android:textSize="16sp" />
+
+    <EditText
+      android:id="@+id/authCode"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="10dp"
+      android:background="@drawable/auth_field"
+      android:hint="@string/auth_hint_code"
+      android:inputType="number"
+      android:maxLength="6"
+      android:paddingStart="16dp"
+      android:paddingTop="14dp"
+      android:paddingEnd="16dp"
+      android:paddingBottom="14dp"
+      android:singleLine="true"
+      android:textColor="#FFFFFF"
+      android:textColorHint="#7A8A99"
+      android:textSize="16sp" />
+
+    <TextView
+      android:id="@+id/authGetCode"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="14dp"
+      android:padding="6dp"
+      android:text="@string/auth_get_code"
+      android:textColor="#6AB7FF"
+      android:textSize="14sp" />
+
+    <Button
+      android:id="@+id/authSubmit"
+      android:layout_width="match_parent"
+      android:layout_height="52dp"
+      android:layout_marginTop="14dp"
+      android:background="@drawable/auth_button"
+      android:text="@string/auth_btn_enter"
+      android:textAllCaps="false"
+      android:textColor="#FFFFFF"
+      android:textSize="16sp" />
+
+    <TextView
+      android:id="@+id/authStatus"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="12dp"
+      android:gravity="center"
+      android:textColor="#8A9BA8"
+      android:textSize="13sp" />
+
+  </LinearLayout>
+</ScrollView>

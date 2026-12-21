@@ -393,6 +393,126 @@ public final class AuthManager {
 
   // Registration / login
 
+  // Code login (our own servers: username + password + two-step password + code)
+
+  /** Result of asking our server for a login code. */
+  public interface CodeCallback {
+    /** code is null when it could not be created; error is one of: network, wrongPassword */
+    void onCode (@Nullable String code, @Nullable String error);
+  }
+
+  private static String generateCode () {
+    return String.valueOf(100000 + (int) (Math.random() * 900000));
+  }
+
+  /**
+   * Creates (or re-creates) a login code for the account, registering it on the
+   * first attempt: username + password + optional two-step password.
+   */
+  public static void requestCode (Context context, final String username, final String password,
+                                  @Nullable final String password2, final CodeCallback callback) {
+    final Context appContext = context.getApplicationContext();
+    final String passHash = hash(username, password);
+    final String pass2Hash = password2 != null && !password2.isEmpty() ? hash(username, password2) : null;
+    read(appContext, "users/" + username, (user, error) -> {
+      if (error != null) {
+        callback.onCode(null, "network");
+        return;
+      }
+      if (user == null) {
+        // First time: register the account with this password
+        Map<String, Object> account = new HashMap<>();
+        account.put("name", username);
+        account.put("pass", passHash);
+        if (pass2Hash != null) {
+          account.put("pass2", pass2Hash);
+        }
+        account.put("created", System.currentTimeMillis());
+        write(appContext, "users/" + username, account, writeError -> {
+          if (writeError != null) {
+            callback.onCode(null, writeError);
+          } else {
+            putCode(appContext, username, callback);
+          }
+        });
+        return;
+      }
+      if (!passHash.equals(user.optString("pass", ""))) {
+        callback.onCode(null, "wrongPassword");
+        return;
+      }
+      String storedPass2 = user.optString("pass2", "");
+      if (!storedPass2.isEmpty() && (pass2Hash == null || !storedPass2.equals(pass2Hash))) {
+        callback.onCode(null, "wrongPassword2");
+        return;
+      }
+      if (storedPass2.isEmpty() && pass2Hash != null) {
+        // Enabling the two-step password for an existing account
+        ref(appContext, "users/" + username + "/pass2").setValue(pass2Hash);
+      }
+      putCode(appContext, username, callback);
+    });
+  }
+
+  private static void putCode (final Context context, final String username, final CodeCallback callback) {
+    final String code = generateCode();
+    Map<String, Object> entry = new HashMap<>();
+    entry.put("code", code);
+    entry.put("ts", System.currentTimeMillis());
+    write(context, "codes/" + username, entry, error -> {
+      if (error != null) {
+        callback.onCode(null, error);
+      } else {
+        ConnectionLog.add("Firebase: \u043a\u043e\u0434 \u0432\u0445\u043e\u0434\u0430 \u0441\u043e\u0437\u0434\u0430\u043d \u0434\u043b\u044f %s", username);
+        callback.onCode(code, null);
+      }
+    });
+  }
+
+  /** Verifies the code and signs in. error: null, wrongCode, noUser, network */
+  public static void loginWithCode (Context context, final String username, final String password,
+                                    @Nullable final String password2, final String code, final Callback callback) {
+    final Context appContext = context.getApplicationContext();
+    read(appContext, "codes/" + username, (entry, error) -> {
+      if (error != null) {
+        callback.onComplete("network");
+        return;
+      }
+      if (entry == null || !code.equals(entry.optString("code", ""))) {
+        callback.onComplete("wrongCode");
+        return;
+      }
+      read(appContext, "users/" + username, (user, userError) -> {
+        if (userError != null) {
+          callback.onComplete(userError);
+          return;
+        }
+        if (user == null) {
+          callback.onComplete("noUser");
+          return;
+        }
+        if (!hash(username, password).equals(user.optString("pass", ""))) {
+          callback.onComplete("wrongPass");
+          return;
+        }
+        String storedPass2 = user.optString("pass2", "");
+        if (!storedPass2.isEmpty()) {
+          String pass2Hash = password2 != null && !password2.isEmpty() ? hash(username, password2) : null;
+          if (pass2Hash == null || !storedPass2.equals(pass2Hash)) {
+            callback.onComplete("wrongPassword2");
+            return;
+          }
+        }
+        String name = user.optString("name", username);
+        saveSession(appContext, username, name != null && !name.isEmpty() ? name : username);
+        ref(appContext, "codes/" + username).removeValue(null);
+        ConnectionLog.add("Firebase: \u0432\u0445\u043e\u0434 \u0432\u044b\u043f\u043e\u043b\u043d\u0435\u043d \u2014 %s", username);
+        callback.onComplete(null);
+      });
+    });
+  }
+
+
   public static void register (Context context, String name, String username, String password, Callback callback) {
     final Context appContext = context.getApplicationContext();
     read(appContext, "users/" + username, (value, error) -> {
