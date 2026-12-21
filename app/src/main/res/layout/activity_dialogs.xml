@@ -2,14 +2,14 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
   android:layout_width="match_parent"
   android:layout_height="match_parent"
-  android:background="#0E1621"
+  android:background="#191919"
   android:orientation="vertical">
 
   <!-- Header: avatar + title + menu, like Telegram -->
   <LinearLayout
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="#17212B"
+    android:background="#191919"
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingStart="12dp"
@@ -65,7 +65,7 @@
   <LinearLayout
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="#17212B"
+    android:background="#191919"
     android:orientation="horizontal"
     android:paddingStart="12dp"
     android:paddingTop="2dp"
@@ -141,118 +141,10 @@
 
   </FrameLayout>
 
-  <!-- Bottom tabs, like Telegram -->
-  <LinearLayout
+  <!-- Floating rounded bottom navigation -->
+  <include
+    layout="@layout/view_bottom_tabs"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:background="#17212B"
-    android:orientation="horizontal"
-    android:paddingTop="6dp"
-    android:paddingBottom="6dp">
-
-    <LinearLayout
-      android:id="@+id/tabChats"
-      android:layout_width="0dp"
-      android:layout_height="wrap_content"
-      android:layout_weight="1"
-      android:gravity="center"
-      android:orientation="vertical"
-      android:padding="4dp">
-
-      <ImageView
-        android:layout_width="26dp"
-        android:layout_height="26dp"
-        android:contentDescription="@string/dialog_title"
-        android:src="@drawable/ic_chats" />
-
-      <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:text="@string/tab_chats"
-        android:textColor="#FFFFFF"
-        android:textSize="11sp" />
-
-    </LinearLayout>
-
-    <LinearLayout
-      android:id="@+id/tabContacts"
-      android:layout_width="0dp"
-      android:layout_height="wrap_content"
-      android:layout_weight="1"
-      android:gravity="center"
-      android:orientation="vertical"
-      android:padding="4dp">
-
-      <ImageView
-        android:layout_width="26dp"
-        android:layout_height="26dp"
-        android:alpha="0.6"
-        android:contentDescription="@string/tab_contacts"
-        android:src="@drawable/ic_contacts" />
-
-      <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:text="@string/tab_contacts"
-        android:textColor="#8A9BA8"
-        android:textSize="11sp" />
-
-    </LinearLayout>
-
-    <LinearLayout
-      android:id="@+id/tabSettings"
-      android:layout_width="0dp"
-      android:layout_height="wrap_content"
-      android:layout_weight="1"
-      android:gravity="center"
-      android:orientation="vertical"
-      android:padding="4dp">
-
-      <ImageView
-        android:layout_width="26dp"
-        android:layout_height="26dp"
-        android:alpha="0.6"
-        android:contentDescription="@string/tab_settings"
-        android:src="@drawable/ic_settings" />
-
-      <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:text="@string/tab_settings"
-        android:textColor="#8A9BA8"
-        android:textSize="11sp" />
-
-    </LinearLayout>
-
-    <LinearLayout
-      android:id="@+id/tabProfile"
-      android:layout_width="0dp"
-      android:layout_height="wrap_content"
-      android:layout_weight="1"
-      android:gravity="center"
-      android:orientation="vertical"
-      android:padding="4dp">
-
-      <ImageView
-        android:layout_width="26dp"
-        android:layout_height="26dp"
-        android:alpha="0.6"
-        android:contentDescription="@string/tab_profile"
-        android:src="@drawable/ic_profile" />
-
-      <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:text="@string/tab_profile"
-        android:textColor="#8A9BA8"
-        android:textSize="11sp" />
-
-    </LinearLayout>
-
-  </LinearLayout>
+    android:layout_height="64dp" />
 
 </LinearLayout>

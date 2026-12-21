@@ -235,24 +235,19 @@ public class ChatActivity extends Activity {
       }
       boolean own = message.username != null && message.username.equals(selfUsername);
       holder.bubble.setBackgroundResource(own ? R.drawable.msg_bubble_own : R.drawable.msg_bubble_other);
-      // Свои сообщения — слева, чужие — справа (аватарка справа от чужого пузыря).
-      holder.row.setGravity(own ? android.view.Gravity.START : android.view.Gravity.END);
+      // Как в Telegram: свои сообщения — справа, чужие — слева с аватаркой.
+      holder.row.setGravity(own ? android.view.Gravity.END : android.view.Gravity.START);
       float density = holder.row.getResources().getDisplayMetrics().density;
       android.widget.LinearLayout.LayoutParams avatarParams =
         (android.widget.LinearLayout.LayoutParams) holder.avatar.getLayoutParams();
-      avatarParams.setMarginStart(own ? 0 : (int) (6 * density));
-      avatarParams.setMarginEnd(own ? (int) (6 * density) : 0);
+      avatarParams.setMarginStart(0);
+      avatarParams.setMarginEnd((int) (6 * density));
       holder.avatar.setLayoutParams(avatarParams);
-
-      boolean avatarFirst = holder.row.indexOfChild(holder.avatar) == 0;
-      if (own && !avatarFirst) {
+      // аватарка всегда первая в строке, чтобы чужие сообщения шли слева
+      if (holder.row.indexOfChild(holder.avatar) != 0) {
         holder.row.removeView(holder.avatar);
         holder.row.addView(holder.avatar, 0);
-      } else if (!own && avatarFirst) {
-        holder.row.removeView(holder.avatar);
-        holder.row.addView(holder.avatar);
       }
-
       if (own) {
         holder.name.setVisibility(View.GONE);
         holder.avatar.setVisibility(View.GONE);
@@ -270,7 +265,22 @@ public class ChatActivity extends Activity {
       }
       holder.text.setText(message.text);
       String clock = message.time > 0 ? TIME_FORMAT.format(new Date(message.time)) : "";
-      holder.time.setText(own && !clock.isEmpty() ? clock + " \u2713\u2713" : clock);
+      if (own && !clock.isEmpty()) {
+        // одна галочка — не прочитано, две — прочитано (ответил собеседник)
+        holder.time.setText(clock + (hasReplyAfter(position) ? " \u2713\u2713" : " \u2713"));
+      } else {
+        holder.time.setText(clock);
+      }
+    }
+
+    private boolean hasReplyAfter (int position) {
+      for (int i = position + 1; i < items.size(); i++) {
+        AuthManager.Message next = items.get(i);
+        if (next.username != null && !next.username.equals(selfUsername)) {
+          return true;
+        }
+      }
+      return false;
     }
 
     @Override

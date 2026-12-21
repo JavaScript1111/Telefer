@@ -34,10 +34,13 @@ final class Tabs {
       return;
     }
 
-    if (chats != null) {
-      chats.setOnClickListener(v -> activity.startActivity(new Intent(activity, DialogsActivity.class)
-        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)));
-    }
+    chats.setOnClickListener(v -> {
+      if (activity instanceof DialogsActivity) {
+        return;
+      }
+      activity.startActivity(new Intent(activity, DialogsActivity.class)
+        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP));
+    });
     contacts.setOnClickListener(v -> activity.startActivity(new Intent(activity, SearchActivity.class)));
     settings.setOnClickListener(v -> activity.startActivity(new Intent(activity, SettingsActivity.class)
       .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)));
@@ -64,7 +67,7 @@ final class Tabs {
   private static void highlight (Activity activity, int labelId, int containerId, boolean active) {
     TextView label = activity.findViewById(labelId);
     if (label != null) {
-      label.setTextColor(active ? 0xFF57B158 : 0xFFF2F2F2);
+      label.setTextColor(active ? 0xFF4C9EEB : 0xFFF2F2F2);
     }
     View container = activity.findViewById(containerId);
     if (container != null) {
@@ -77,7 +80,7 @@ final class Tabs {
       icon = ((android.view.ViewGroup) container).getChildAt(0);
     }
     if (icon instanceof android.widget.ImageView) {
-      ((android.widget.ImageView) icon).setColorFilter(active ? 0xFF57B158 : 0xFFF2F2F2);
+      ((android.widget.ImageView) icon).setColorFilter(active ? 0xFF4C9EEB : 0xFFF2F2F2);
     }
   }
 }

@@ -59,15 +59,15 @@ public class ProfileActivity extends Activity {
     click(R.id.profilePhoto, R.string.profile_photo);
     click(R.id.profileEdit, R.string.account_edit);
     click(R.id.profileSettings, -1, () -> startActivity(new Intent(this, SettingsActivity.class)));
-    click(R.id.profileTabPosts, -1, () -> setTextColor(R.id.profileTabPosts, 0xFF57B158));
+    click(R.id.profileTabPosts, -1, () -> setTextColor(R.id.profileTabPosts, 0xFF4C9EEB));
     click(R.id.profileTabArchive, -1, () -> {
       setTextColor(R.id.profileTabPosts, 0xFF8E8E93);
-      setTextColor(R.id.profileTabArchive, 0xFF57B158);
+      setTextColor(R.id.profileTabArchive, 0xFF4C9EEB);
     });
     click(R.id.profileTabGifts, -1, () -> {
       setTextColor(R.id.profileTabPosts, 0xFF8E8E93);
       setTextColor(R.id.profileTabArchive, 0xFF8E8E93);
-      setTextColor(R.id.profileTabGifts, 0xFF57B158);
+      setTextColor(R.id.profileTabGifts, 0xFF4C9EEB);
     });
   }
 
