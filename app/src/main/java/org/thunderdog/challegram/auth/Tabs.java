@@ -71,18 +71,10 @@ final class Tabs {
       container.setBackgroundResource(active ? R.drawable.pill_active : R.drawable.ripple_wide);
     }
     View icon = null;
-    switch (containerId) {
-      case R.id.tabChats:
-        icon = container instanceof android.view.ViewGroup
-          ? ((android.view.ViewGroup) container).getChildAt(0) : null;
-        break;
-      case R.id.tabContacts:
-        icon = container instanceof android.view.ViewGroup
-          ? ((android.view.ViewGroup) container).getChildAt(0) : null;
-        break;
-      case R.id.tabSettings:
-        icon = activity.findViewById(R.id.tabSettingsIcon);
-        break;
+    if (containerId == R.id.tabSettings) {
+      icon = activity.findViewById(R.id.tabSettingsIcon);
+    } else if (container instanceof android.view.ViewGroup) {
+      icon = ((android.view.ViewGroup) container).getChildAt(0);
     }
     if (icon instanceof android.widget.ImageView) {
       ((android.widget.ImageView) icon).setColorFilter(active ? 0xFF57B158 : 0xFFF2F2F2);
