@@ -81,6 +81,28 @@ public class VulkanSurfaceView extends SurfaceView implements SurfaceHolder.Call
   }
 
   @Override
+  public boolean onTouchEvent (android.view.MotionEvent event) {
+    if (handle == 0) {
+      return super.onTouchEvent(event);
+    }
+    int action;
+    switch (event.getActionMasked()) {
+      case android.view.MotionEvent.ACTION_DOWN:
+        action = 0;
+        break;
+      case android.view.MotionEvent.ACTION_MOVE:
+        action = 1;
+        break;
+      default:
+        action = 2;
+        break;
+    }
+    // Only coordinates and the action travel to C: the ripple itself is native.
+    nativeTouch(handle, event.getX(), event.getY(), action);
+    return true;
+  }
+
+  @Override
   public void surfaceCreated (SurfaceHolder holder) {
     if (!isSupported()) {
       notifyFailed("Vulkan недоступен (нужен Android 7.0+)");
@@ -150,5 +172,6 @@ public class VulkanSurfaceView extends SurfaceView implements SurfaceHolder.Call
   private static native String nativeDescribe (long handle);
   private static native String nativeLastError ();
   private static native int nativeRenderFrame (long handle, float pulse);
+  private static native void nativeTouch (long handle, float x, float y, int action);
   private static native void nativeDestroy (long handle);
 }

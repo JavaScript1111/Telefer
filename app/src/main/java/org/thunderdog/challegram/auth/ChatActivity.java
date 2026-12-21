@@ -235,14 +235,27 @@ public class ChatActivity extends Activity {
       }
       boolean own = message.username != null && message.username.equals(selfUsername);
       holder.bubble.setBackgroundResource(own ? R.drawable.msg_bubble_own : R.drawable.msg_bubble_other);
-      ViewGroup.LayoutParams lp = holder.bubble.getLayoutParams();
-      if (lp instanceof android.widget.LinearLayout.LayoutParams) {
-        ((android.widget.LinearLayout.LayoutParams) lp).gravity = own ? android.view.Gravity.END : android.view.Gravity.START;
-        holder.bubble.setLayoutParams(lp);
+      // Свои сообщения — слева, чужие — справа (аватарка справа от чужого пузыря).
+      holder.row.setGravity(own ? android.view.Gravity.START : android.view.Gravity.END);
+      int density = holder.row.getResources().getDisplayMetrics().density;
+      android.widget.LinearLayout.LayoutParams avatarParams =
+        (android.widget.LinearLayout.LayoutParams) holder.avatar.getLayoutParams();
+      avatarParams.setMarginStart(own ? 0 : (int) (6 * density));
+      avatarParams.setMarginEnd(own ? (int) (6 * density) : 0);
+      holder.avatar.setLayoutParams(avatarParams);
+
+      boolean avatarFirst = holder.row.indexOfChild(holder.avatar) == 0;
+      if (own && !avatarFirst) {
+        holder.row.removeView(holder.avatar);
+        holder.row.addView(holder.avatar, 0);
+      } else if (!own && avatarFirst) {
+        holder.row.removeView(holder.avatar);
+        holder.row.addView(holder.avatar);
       }
+
       if (own) {
         holder.name.setVisibility(View.GONE);
-        holder.avatar.setVisibility(View.INVISIBLE);
+        holder.avatar.setVisibility(View.GONE);
       } else {
         holder.name.setVisibility(View.VISIBLE);
         String display = message.name != null && !message.name.isEmpty() ? message.name : "@" + message.username;
@@ -266,6 +279,7 @@ public class ChatActivity extends Activity {
     }
 
     class Holder extends RecyclerView.ViewHolder {
+      final android.widget.LinearLayout row;
       final View bubble;
       final TextView name;
       final TextView text;
@@ -276,6 +290,7 @@ public class ChatActivity extends Activity {
 
       Holder (@NonNull View itemView) {
         super(itemView);
+        row = itemView.findViewById(R.id.msgRow);
         bubble = itemView.findViewById(R.id.msgBubble);
         name = itemView.findViewById(R.id.msgName);
         text = itemView.findViewById(R.id.msgText);

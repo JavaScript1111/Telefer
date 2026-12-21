@@ -38,7 +38,7 @@ public class NativeRenderActivity extends Activity implements VulkanSurfaceView.
     view.setListener(this);
 
     status.setText(VulkanSurfaceView.isSupported()
-      ? "Vulkan: " + VulkanSurfaceView.probe()
+      ? "Vulkan: " + VulkanSurfaceView.probe() + "\nНажми кнопку — волна рисуется нативно"
       : "Vulkan: недоступен на этом устройстве\n" + VulkanSurfaceView.probe());
   }
 

@@ -6194,4 +6194,5 @@
   <string name="account_devices">Активные сеансы и входы</string>
   <string name="account_battery">Экономия при низком заряде</string>
   <string name="profile_subscribers">%1$d подписчик</string>
+  <string name="auth_back">Назад</string>
 </resources>

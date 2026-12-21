@@ -12,6 +12,8 @@
 package org.thunderdog.challegram.auth;
 
 import android.app.Activity;
+import android.view.View;
+import android.widget.Toast;
 import android.content.Intent;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
@@ -34,12 +36,12 @@ public class AccountActivity extends Activity {
     }
     setContentView(R.layout.activity_account);
 
-    TextView backView = findViewById(R.id.accountBack);
+    View backView = findViewById(R.id.accountBack);
     TextView initialView = findViewById(R.id.accountInitial);
     TextView nameView = findViewById(R.id.accountName);
     TextView usernameView = findViewById(R.id.accountUsername);
     TextView serverView = findViewById(R.id.accountServer);
-    TextView logoutView = findViewById(R.id.accountLogout);
+    View logoutView = findViewById(R.id.accountLogout);
 
     backView.setOnClickListener(v -> finish());
 
@@ -57,6 +59,16 @@ public class AccountActivity extends Activity {
     nameView.setText(name);
     usernameView.setText(username != null ? "@" + username : "");
     serverView.setText(R.string.account_server);
+
+    Tabs.setup(this, 3);
+
+    findViewById(R.id.accountCamera).setOnClickListener(v ->
+      Toast.makeText(this, R.string.profile_photo, Toast.LENGTH_SHORT).show());
+    findViewById(R.id.accountRowPhoto).setOnClickListener(v ->
+      Toast.makeText(this, R.string.profile_photo, Toast.LENGTH_SHORT).show());
+    findViewById(R.id.accountRowEdit).setOnClickListener(v ->
+      Toast.makeText(this, R.string.account_edit, Toast.LENGTH_SHORT).show());
+    findViewById(R.id.accountMore).setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
 
     logoutView.setOnClickListener(v -> {
       AuthManager.logout(this);

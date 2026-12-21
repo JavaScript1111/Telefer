@@ -15,11 +15,14 @@
 #define VK_USE_PLATFORM_ANDROID_KHR 1
 #include <vulkan/vulkan.h>
 
+#include "telefer_shaders.h"
+
 #include <dlfcn.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #define TAG "TeleferVulkan"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
@@ -55,10 +58,38 @@ typedef struct {
   VkSemaphore renderFinished;
   VkFence fence;
 
+  VkPipeline pipeline;
+  VkPipelineLayout pipelineLayout;
+  VkShaderModule vertexModule;
+  VkShaderModule fragmentModule;
+  VkBuffer vertexBuffer;
+  VkDeviceMemory vertexMemory;
+  VkExtent2D viewportExtent;
+
+  /* ripple state, animated on the GPU */
+  float rippleX;
+  float rippleY;
+  int rippleActive;
+  int64_t rippleStartNs;
+
   char deviceName[256];
   char lastError[256];
   uint32_t apiVersion;
 } Renderer;
+
+/* Must stay in sync with PUSH in tools/gen-vulkan-shaders.py */
+typedef struct {
+  float center[2];
+  float half[2];
+  float rippleCenter[2];
+  float radius;
+  float rippleRadius;
+  float rippleAlpha;
+  float pad;
+  float pad2[2];
+  float bg[4];
+  float button[4];
+} PushConstants;
 
 static Loader loader;
 static void *loaderHandle;
@@ -70,6 +101,7 @@ static PFN_vkCreateAndroidSurfaceKHR pCreateAndroidSurfaceKHR;
 static PFN_vkDestroySurfaceKHR pDestroySurfaceKHR;
 static PFN_vkEnumeratePhysicalDevices pEnumeratePhysicalDevices;
 static PFN_vkGetPhysicalDeviceProperties pGetPhysicalDeviceProperties;
+static PFN_vkGetPhysicalDeviceMemoryProperties pGetPhysicalDeviceMemoryProperties;
 static PFN_vkGetPhysicalDeviceQueueFamilyProperties pGetPhysicalDeviceQueueFamilyProperties;
 static PFN_vkGetPhysicalDeviceSurfaceSupportKHR pGetPhysicalDeviceSurfaceSupportKHR;
 static PFN_vkGetPhysicalDeviceSurfaceCapabilitiesKHR pGetPhysicalDeviceSurfaceCapabilitiesKHR;
@@ -109,6 +141,25 @@ static PFN_vkQueueWaitIdle pQueueWaitIdle;
 static PFN_vkQueuePresentKHR pQueuePresentKHR;
 static PFN_vkDeviceWaitIdle pDeviceWaitIdle;
 static PFN_vkDestroyDevice pDestroyDevice;
+static PFN_vkCreateShaderModule pCreateShaderModule;
+static PFN_vkDestroyShaderModule pDestroyShaderModule;
+static PFN_vkCreatePipelineLayout pCreatePipelineLayout;
+static PFN_vkDestroyPipelineLayout pDestroyPipelineLayout;
+static PFN_vkCreateGraphicsPipelines pCreateGraphicsPipelines;
+static PFN_vkDestroyPipeline pDestroyPipeline;
+static PFN_vkCreateBuffer pCreateBuffer;
+static PFN_vkDestroyBuffer pDestroyBuffer;
+static PFN_vkGetBufferMemoryRequirements pGetBufferMemoryRequirements;
+static PFN_vkAllocateMemory pAllocateMemory;
+static PFN_vkFreeMemory pFreeMemory;
+static PFN_vkBindBufferMemory pBindBufferMemory;
+static PFN_vkMapMemory pMapMemory;
+static PFN_vkCmdBindPipeline pCmdBindPipeline;
+static PFN_vkCmdBindVertexBuffers pCmdBindVertexBuffers;
+static PFN_vkCmdPushConstants pCmdPushConstants;
+static PFN_vkCmdSetViewport pCmdSetViewport;
+static PFN_vkCmdSetScissor pCmdSetScissor;
+static PFN_vkCmdDraw pCmdDraw;
 
 static void setError (const char *message) {
   if (active) {
@@ -145,6 +196,7 @@ static int loadInstanceFunctions (VkInstance instance) {
   GIPA(DestroySurfaceKHR)
   GIPA(EnumeratePhysicalDevices)
   GIPA(GetPhysicalDeviceProperties)
+  GIPA(GetPhysicalDeviceMemoryProperties)
   GIPA(GetPhysicalDeviceQueueFamilyProperties)
   GIPA(GetPhysicalDeviceSurfaceSupportKHR)
   GIPA(GetPhysicalDeviceSurfaceCapabilitiesKHR)
@@ -190,6 +242,25 @@ static int loadDeviceFunctions (VkDevice device) {
   GDPA(QueuePresentKHR)
   GDPA(DeviceWaitIdle)
   GDPA(DestroyDevice)
+  GDPA(CreateShaderModule)
+  GDPA(DestroyShaderModule)
+  GDPA(CreatePipelineLayout)
+  GDPA(DestroyPipelineLayout)
+  GDPA(CreateGraphicsPipelines)
+  GDPA(DestroyPipeline)
+  GDPA(CreateBuffer)
+  GDPA(DestroyBuffer)
+  GDPA(GetBufferMemoryRequirements)
+  GDPA(AllocateMemory)
+  GDPA(FreeMemory)
+  GDPA(BindBufferMemory)
+  GDPA(MapMemory)
+  GDPA(CmdBindPipeline)
+  GDPA(CmdBindVertexBuffers)
+  GDPA(CmdPushConstants)
+  GDPA(CmdSetViewport)
+  GDPA(CmdSetScissor)
+  GDPA(CmdDraw)
   #undef GDPA
   return 1;
 }
@@ -254,6 +325,9 @@ Java_org_thunderdog_challegram_auth_VulkanSurfaceView_nativeProbe (JNIEnv *env, 
 
 /* ---------------------------------------------------------------- surface */
 
+static int createVertexBuffer (Renderer *r);
+static int createPipeline (Renderer *r);
+
 static void destroySwapchain (Renderer *r) {
   if (!r->device) {
     return;
@@ -276,6 +350,22 @@ static void destroySwapchain (Renderer *r) {
   if (r->images) {
     free(r->images);
     r->images = NULL;
+  }
+  if (r->pipeline) {
+    pDestroyPipeline(r->device, r->pipeline, NULL);
+    r->pipeline = VK_NULL_HANDLE;
+  }
+  if (r->pipelineLayout) {
+    pDestroyPipelineLayout(r->device, r->pipelineLayout, NULL);
+    r->pipelineLayout = VK_NULL_HANDLE;
+  }
+  if (r->vertexBuffer) {
+    pDestroyBuffer(r->device, r->vertexBuffer, NULL);
+    r->vertexBuffer = VK_NULL_HANDLE;
+  }
+  if (r->vertexMemory) {
+    pFreeMemory(r->device, r->vertexMemory, NULL);
+    r->vertexMemory = VK_NULL_HANDLE;
   }
   if (r->renderPass) {
     pDestroyRenderPass(r->device, r->renderPass, NULL);
@@ -428,7 +518,191 @@ static int createSwapchain (Renderer *r) {
     }
   }
 
+  if (!r->pipeline) {
+    if (!createVertexBuffer(r) || !createPipeline(r)) {
+      return 0;
+    }
+  }
+  r->viewportExtent = extent;
+
   LOGI("swapchain %ux%u, %u images, format %d", extent.width, extent.height, imageCount, r->format);
+  return 1;
+}
+
+
+/* ------------------------------------------------------------- pipeline */
+
+static VkShaderModule createShaderModule (Renderer *r, const uint32_t *code, size_t words) {
+  VkShaderModuleCreateInfo info = {0};
+  info.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
+  info.codeSize = words * sizeof(uint32_t);
+  info.pCode = code;
+  VkShaderModule module = VK_NULL_HANDLE;
+  if (pCreateShaderModule(r->device, &info, NULL, &module) != VK_SUCCESS) {
+    return VK_NULL_HANDLE;
+  }
+  return module;
+}
+
+static int createVertexBuffer (Renderer *r) {
+  const float vertices[6] = { -1.0f, -1.0f, 3.0f, -1.0f, -1.0f, 3.0f };
+
+  VkBufferCreateInfo bufferInfo = {0};
+  bufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
+  bufferInfo.size = sizeof(vertices);
+  bufferInfo.usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
+  bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+  if (pCreateBuffer(r->device, &bufferInfo, NULL, &r->vertexBuffer) != VK_SUCCESS) {
+    setError("vkCreateBuffer failed");
+    return 0;
+  }
+
+  VkMemoryRequirements requirements;
+  pGetBufferMemoryRequirements(r->device, r->vertexBuffer, &requirements);
+
+  VkPhysicalDeviceMemoryProperties memory;
+  pGetPhysicalDeviceMemoryProperties(r->physical, &memory);
+  uint32_t typeIndex = UINT32_MAX;
+  VkMemoryPropertyFlags wanted = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+  for (uint32_t i = 0; i < memory.memoryTypeCount; i++) {
+    if ((requirements.memoryTypeBits & (1u << i)) &&
+        (memory.memoryTypes[i].propertyFlags & wanted) == wanted) {
+      typeIndex = i;
+      break;
+    }
+  }
+  if (typeIndex == UINT32_MAX) {
+    setError("no host visible memory type");
+    return 0;
+  }
+
+  VkMemoryAllocateInfo allocInfo = {0};
+  allocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+  allocInfo.allocationSize = requirements.size;
+  allocInfo.memoryTypeIndex = typeIndex;
+  if (pAllocateMemory(r->device, &allocInfo, NULL, &r->vertexMemory) != VK_SUCCESS) {
+    setError("vkAllocateMemory failed");
+    return 0;
+  }
+  if (pBindBufferMemory(r->device, r->vertexBuffer, r->vertexMemory, 0) != VK_SUCCESS) {
+    setError("vkBindBufferMemory failed");
+    return 0;
+  }
+  void *mapped = NULL;
+  if (pMapMemory(r->device, r->vertexMemory, 0, sizeof(vertices), 0, &mapped) != VK_SUCCESS) {
+    setError("vkMapMemory failed");
+    return 0;
+  }
+  memcpy(mapped, vertices, sizeof(vertices));
+  return 1;
+}
+
+static int createPipeline (Renderer *r) {
+  r->vertexModule = createShaderModule(r, telefer_vertex_spirv,
+    sizeof(telefer_vertex_spirv) / sizeof(uint32_t));
+  r->fragmentModule = createShaderModule(r, telefer_fragment_spirv,
+    sizeof(telefer_fragment_spirv) / sizeof(uint32_t));
+  if (!r->vertexModule || !r->fragmentModule) {
+    setError("shader module failed");
+    return 0;
+  }
+
+  VkPushConstantRange range;
+  range.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+  range.offset = 0;
+  range.size = telefer_push_constant_size;
+
+  VkPipelineLayoutCreateInfo layoutInfo = {0};
+  layoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+  layoutInfo.pushConstantRangeCount = 1;
+  layoutInfo.pPushConstantRanges = &range;
+  if (pCreatePipelineLayout(r->device, &layoutInfo, NULL, &r->pipelineLayout) != VK_SUCCESS) {
+    setError("pipeline layout failed");
+    return 0;
+  }
+
+  VkPipelineShaderStageCreateInfo stages[2] = {0};
+  stages[0].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+  stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
+  stages[0].module = r->vertexModule;
+  stages[0].pName = "main";
+  stages[1].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+  stages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
+  stages[1].module = r->fragmentModule;
+  stages[1].pName = "main";
+
+  VkVertexInputBindingDescription binding = {0};
+  binding.binding = 0;
+  binding.stride = sizeof(float) * 2;
+  binding.inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
+
+  VkVertexInputAttributeDescription attribute = {0};
+  attribute.location = 0;
+  attribute.binding = 0;
+  attribute.format = VK_FORMAT_R32G32_SFLOAT;
+  attribute.offset = 0;
+
+  VkPipelineVertexInputStateCreateInfo vertexInput = {0};
+  vertexInput.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
+  vertexInput.vertexBindingDescriptionCount = 1;
+  vertexInput.pVertexBindingDescriptions = &binding;
+  vertexInput.vertexAttributeDescriptionCount = 1;
+  vertexInput.pVertexAttributeDescriptions = &attribute;
+
+  VkPipelineInputAssemblyStateCreateInfo assembly = {0};
+  assembly.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
+  assembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+
+  VkPipelineViewportStateCreateInfo viewportState = {0};
+  viewportState.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
+  viewportState.viewportCount = 1;
+  viewportState.scissorCount = 1;
+
+  VkPipelineRasterizationStateCreateInfo raster = {0};
+  raster.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
+  raster.polygonMode = VK_POLYGON_MODE_FILL;
+  raster.cullMode = VK_CULL_MODE_NONE;
+  raster.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
+  raster.lineWidth = 1.0f;
+
+  VkPipelineMultisampleStateCreateInfo multisample = {0};
+  multisample.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
+  multisample.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+
+  VkPipelineColorBlendAttachmentState blendAttachment = {0};
+  blendAttachment.colorWriteMask = 0xF;
+  blendAttachment.blendEnable = VK_FALSE;
+
+  VkPipelineColorBlendStateCreateInfo blend = {0};
+  blend.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
+  blend.attachmentCount = 1;
+  blend.pAttachments = &blendAttachment;
+
+  VkDynamicState dynamicStates[2] = { VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR };
+  VkPipelineDynamicStateCreateInfo dynamic = {0};
+  dynamic.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
+  dynamic.dynamicStateCount = 2;
+  dynamic.pDynamicStates = dynamicStates;
+
+  VkGraphicsPipelineCreateInfo pipelineInfo = {0};
+  pipelineInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
+  pipelineInfo.stageCount = 2;
+  pipelineInfo.pStages = stages;
+  pipelineInfo.pVertexInputState = &vertexInput;
+  pipelineInfo.pInputAssemblyState = &assembly;
+  pipelineInfo.pViewportState = &viewportState;
+  pipelineInfo.pRasterizationState = &raster;
+  pipelineInfo.pMultisampleState = &multisample;
+  pipelineInfo.pColorBlendState = &blend;
+  pipelineInfo.pDynamicState = &dynamic;
+  pipelineInfo.layout = r->pipelineLayout;
+  pipelineInfo.renderPass = r->renderPass;
+  pipelineInfo.subpass = 0;
+
+  if (pCreateGraphicsPipelines(r->device, VK_NULL_HANDLE, 1, &pipelineInfo, NULL, &r->pipeline) != VK_SUCCESS) {
+    setError("vkCreateGraphicsPipelines failed");
+    return 0;
+  }
   return 1;
 }
 
@@ -442,6 +716,8 @@ static void destroyRenderer (Renderer *r) {
     if (r->imageAvailable && pDestroySemaphore) pDestroySemaphore(r->device, r->imageAvailable, NULL);
     if (r->renderFinished && pDestroySemaphore) pDestroySemaphore(r->device, r->renderFinished, NULL);
     if (r->fence && pDestroyFence) pDestroyFence(r->device, r->fence, NULL);
+    if (r->vertexModule && pDestroyShaderModule) pDestroyShaderModule(r->device, r->vertexModule, NULL);
+    if (r->fragmentModule && pDestroyShaderModule) pDestroyShaderModule(r->device, r->fragmentModule, NULL);
     if (pDestroyDevice) pDestroyDevice(r->device, NULL);
   }
   if (r->instance) {
@@ -618,6 +894,28 @@ Java_org_thunderdog_challegram_auth_VulkanSurfaceView_nativeCreate (JNIEnv *env,
   return (jlong) (uintptr_t) r;
 }
 
+JNIEXPORT void JNICALL
+Java_org_thunderdog_challegram_auth_VulkanSurfaceView_nativeTouch (JNIEnv *env, jclass clazz, jlong handle, jfloat x, jfloat y, jint action) {
+  (void) env;
+  (void) clazz;
+  Renderer *r = (Renderer *) (uintptr_t) handle;
+  if (!r) {
+    return;
+  }
+  /* action: 0 = down, 1 = move, 2 = up/cancel */
+  if (action == 0) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    r->rippleX = x;
+    r->rippleY = y;
+    r->rippleStartNs = (int64_t) ts.tv_sec * 1000000000LL + ts.tv_nsec;
+    r->rippleActive = 1;
+  } else if (action == 1) {
+    r->rippleX = x;
+    r->rippleY = y;
+  }
+}
+
 JNIEXPORT jstring JNICALL
 Java_org_thunderdog_challegram_auth_VulkanSurfaceView_nativeDescribe (JNIEnv *env, jclass clazz, jlong handle) {
   (void) clazz;
@@ -649,6 +947,10 @@ Java_org_thunderdog_challegram_auth_VulkanSurfaceView_nativeRenderFrame (JNIEnv 
   if (!r || !r->device || !r->swapchain) {
     return -1;
   }
+
+  struct timespec now_ts;
+  clock_gettime(CLOCK_MONOTONIC, &now_ts);
+  int64_t now = (int64_t) now_ts.tv_sec * 1000000000LL + now_ts.tv_nsec;
 
   pWaitForFences(r->device, 1, &r->fence, VK_TRUE, UINT64_MAX);
 
@@ -688,6 +990,64 @@ Java_org_thunderdog_challegram_auth_VulkanSurfaceView_nativeRenderFrame (JNIEnv 
   passInfo.clearValueCount = 1;
   passInfo.pClearValues = &clear;
   pCmdBeginRenderPass(r->commandBuffer, &passInfo, VK_SUBPASS_CONTENTS_INLINE);
+
+  if (r->pipeline) {
+    VkViewport viewport = {0};
+    viewport.width = (float) r->extent.width;
+    viewport.height = (float) r->extent.height;
+    viewport.maxDepth = 1.0f;
+    pCmdSetViewport(r->commandBuffer, 0, 1, &viewport);
+
+    VkRect2D scissor = {0};
+    scissor.extent = r->extent;
+    pCmdSetScissor(r->commandBuffer, 0, 1, &scissor);
+
+    float width = (float) r->extent.width;
+    float height = (float) r->extent.height;
+
+    PushConstants constants;
+    memset(&constants, 0, sizeof(constants));
+    constants.center[0] = width * 0.5f;
+    constants.center[1] = height * 0.56f;
+    constants.half[0] = width * 0.40f;
+    constants.half[1] = height * 0.045f;
+    constants.radius = constants.half[1];
+    constants.rippleCenter[0] = r->rippleX;
+    constants.rippleCenter[1] = r->rippleY;
+    constants.rippleRadius = 0.0f;
+    constants.rippleAlpha = 0.0f;
+    constants.bg[0] = 0.098f;
+    constants.bg[1] = 0.098f;
+    constants.bg[2] = 0.098f;
+    constants.bg[3] = 1.0f;
+    constants.button[0] = 0.157f;
+    constants.button[1] = 0.157f;
+    constants.button[2] = 0.157f;
+    constants.button[3] = 1.0f;
+
+    if (r->rippleActive) {
+      int64_t elapsed = now - r->rippleStartNs;
+      float progress = (float) elapsed / 550000000.0f; /* 550 ms */
+      if (progress >= 1.0f) {
+        r->rippleActive = 0;
+      } else {
+        if (progress < 0.0f) {
+          progress = 0.0f;
+        }
+        float maxRadius = (width > height ? width : height) * 0.35f;
+        constants.rippleRadius = maxRadius * progress;
+        constants.rippleAlpha = 0.45f * (1.0f - progress) * (1.0f - progress);
+      }
+    }
+
+    pCmdBindPipeline(r->commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipeline);
+    pCmdPushConstants(r->commandBuffer, r->pipelineLayout, VK_SHADER_STAGE_FRAGMENT_BIT,
+      0, sizeof(constants), &constants);
+    VkDeviceSize offset = 0;
+    pCmdBindVertexBuffers(r->commandBuffer, 0, 1, &r->vertexBuffer, &offset);
+    pCmdDraw(r->commandBuffer, 3, 1, 0, 0);
+  }
+
   pCmdEndRenderPass(r->commandBuffer);
   pEndCommandBuffer(r->commandBuffer);
 
