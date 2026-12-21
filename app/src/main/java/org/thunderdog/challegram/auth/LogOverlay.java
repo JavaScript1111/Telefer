@@ -13,6 +13,7 @@
 package org.thunderdog.challegram.auth;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -25,117 +26,95 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
-import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import org.thunderdog.challegram.telegram.ConnectionLog;
 import org.thunderdog.challegram.tool.Screen;
-import org.thunderdog.challegram.tool.UI;
 
 /**
- * On-screen log of what the app is doing with our Firebase servers, so it is
- * possible to see what happens without logcat. Tap the "log" chip to fold it.
+ * Small chip that shows the state of our own servers and opens the log in a
+ * dialog, so it never covers buttons or the keyboard.
  */
 public final class LogOverlay {
   private static final Handler HANDLER = new Handler(Looper.getMainLooper());
 
   private LogOverlay () { }
 
-  public static void install (Activity activity) {
+  public static void install (final Activity activity) {
     try {
       ViewGroup root = (ViewGroup) activity.getWindow().getDecorView();
 
-      FrameLayout overlay = new FrameLayout(activity);
-      overlay.setLayoutParams(new FrameLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-
-      TextView chip = new TextView(activity);
-      chip.setText("\u043b\u043e\u0433 \u25b8");
-      chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
+      final TextView chip = new TextView(activity);
+      chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f);
       chip.setTextColor(0xFFFFFFFF);
       chip.setGravity(Gravity.CENTER);
-      chip.setPadding(Screen.dp(8f), Screen.dp(4f), Screen.dp(8f), Screen.dp(4f));
-      GradientDrawable chipBackground = new GradientDrawable();
-      chipBackground.setColor(0xCC2B5278);
-      chipBackground.setCornerRadius(Screen.dp(6f));
-      chip.setBackground(chipBackground);
+      chip.setPadding(Screen.dp(7f), Screen.dp(3f), Screen.dp(7f), Screen.dp(3f));
+      GradientDrawable background = new GradientDrawable();
+      background.setColor(0x992B5278);
+      background.setCornerRadius(Screen.dp(6f));
+      chip.setBackground(background);
+
       int statusBarHeight = 0;
       int statusBarId = activity.getResources().getIdentifier("status_bar_height", "dimen", "android");
       if (statusBarId > 0) {
         statusBarHeight = activity.getResources().getDimensionPixelSize(statusBarId);
       }
-      FrameLayout.LayoutParams chipParams = new FrameLayout.LayoutParams(
+      FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
         Gravity.TOP | Gravity.START);
-      chipParams.topMargin = statusBarHeight + Screen.dp(6f);
-      chipParams.leftMargin = Screen.dp(6f);
-      chip.setLayoutParams(chipParams);
-      overlay.addView(chip);
+      params.topMargin = statusBarHeight + Screen.dp(4f);
+      params.leftMargin = Screen.dp(4f);
+      chip.setLayoutParams(params);
 
-      LinearLayout panel = new LinearLayout(activity);
-      panel.setOrientation(LinearLayout.VERTICAL);
-      panel.setPadding(Screen.dp(8f), Screen.dp(6f), Screen.dp(8f), Screen.dp(8f));
-      GradientDrawable panelBackground = new GradientDrawable();
-      panelBackground.setColor(0xF20E1621);
-      panelBackground.setCornerRadius(Screen.dp(8f));
-      panel.setBackground(panelBackground);
-      FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(190f), Gravity.BOTTOM);
-      panelParams.leftMargin = Screen.dp(4f);
-      panelParams.rightMargin = Screen.dp(4f);
-      panelParams.bottomMargin = Screen.dp(4f);
-      panel.setLayoutParams(panelParams);
-
-      TextView title = new TextView(activity);
-      title.setText("\u0447\u0442\u043e \u043f\u0440\u043e\u0438\u0441\u0445\u043e\u0434\u0438\u0442 \u0441 \u0441\u0435\u0440\u0432\u0435\u0440\u0430\u043c\u0438 Firebase");
-      title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
-      title.setTextColor(0xFF8A9BA8);
-      title.setPadding(0, 0, 0, Screen.dp(3f));
-      panel.addView(title);
-
-      TextView text = new TextView(activity);
-      text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f);
-      text.setTextColor(0xFFA8C7E8);
-      text.setTypeface(Typeface.MONOSPACE);
-      ScrollView scroll = new ScrollView(activity);
-      scroll.addView(text);
-      panel.addView(scroll, new LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-
-      Runnable[] refresh = new Runnable[1];
-      refresh[0] = () -> {
-        text.setText(ConnectionLog.getText());
-        scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
-      };
-
-      ConnectionLog.Listener listener = () -> {
-        HANDLER.removeCallbacks(refresh[0]);
-        HANDLER.postDelayed(refresh[0], 150);
-      };
-      ConnectionLog.addListener(listener);
-
-      chip.setOnClickListener(v -> {
-        boolean visible = scroll.getVisibility() == View.VISIBLE;
-        scroll.setVisibility(visible ? View.GONE : View.VISIBLE);
-        chip.setText(visible ? "\u043b\u043e\u0433 \u25b8" : "\u043b\u043e\u0433 \u25be");
-        if (!visible) {
-          refresh[0].run();
+      final Runnable update = new Runnable() {
+        @Override
+        public void run () {
+          chip.setText(AuthManager.databaseStateLabel());
+          HANDLER.postDelayed(this, 1000);
         }
-      });
+      };
 
-      panel.setOnLongClickListener(v -> {
-        ClipboardManager clipboard = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
-        clipboard.setPrimaryClip(ClipData.newPlainText("Firebase log", ConnectionLog.getText()));
-        UI.showToast("\u041b\u043e\u0433 \u0441\u043a\u043e\u043f\u0438\u0440\u043e\u0432\u0430\u043d", android.widget.Toast.LENGTH_SHORT);
+      chip.setOnClickListener(v -> showLog(activity));
+      chip.setOnLongClickListener(v -> {
+        HANDLER.removeCallbacks(update);
+        ((ViewGroup) chip.getParent()).removeView(chip);
+        Toast.makeText(activity, "\u0427\u0438\u043f \u0441\u043a\u0440\u044b\u0442", Toast.LENGTH_SHORT).show();
         return true;
       });
 
-      overlay.addView(panel);
-      root.addView(overlay);
-      refresh[0].run();
+      root.addView(chip);
+      HANDLER.post(update);
     } catch (Throwable ignored) {
       // the log must never prevent the app from working
+    }
+  }
+
+  private static void showLog (final Activity activity) {
+    try {
+      final TextView text = new TextView(activity);
+      text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
+      text.setTypeface(Typeface.MONOSPACE);
+      text.setTextColor(0xFFA8C7E8);
+      text.setText(ConnectionLog.getText());
+      text.setPadding(Screen.dp(12f), Screen.dp(8f), Screen.dp(12f), Screen.dp(8f));
+
+      ScrollView scroll = new ScrollView(activity);
+      scroll.addView(text);
+
+      new AlertDialog.Builder(activity)
+        .setTitle(AuthManager.databaseStateLabel())
+        .setView(scroll)
+        .setPositiveButton("\u041a\u043e\u043f\u0438\u0440\u043e\u0432\u0430\u0442\u044c", (dialog, which) -> {
+          ClipboardManager clipboard = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
+          clipboard.setPrimaryClip(ClipData.newPlainText("log", ConnectionLog.getText()));
+          Toast.makeText(activity, "\u041b\u043e\u0433 \u0441\u043a\u043e\u043f\u0438\u0440\u043e\u0432\u0430\u043d", Toast.LENGTH_SHORT).show();
+        })
+        .setNegativeButton("\u0417\u0430\u043a\u0440\u044b\u0442\u044c", null)
+        .show();
+    } catch (Throwable ignored) {
+      // ignore
     }
   }
 }

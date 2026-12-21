@@ -146,6 +146,9 @@ public final class AuthManager {
     void onValue (@Nullable JSONObject value, @Nullable String error);
   }
 
+  /** 0 = unknown, 1 = reachable, 2 = unreachable */
+  private static volatile int databaseState;
+
   private static FirebaseApp app;
   private static FirebaseDatabase database;
   private static Context cachedContext;
@@ -625,13 +628,32 @@ public final class AuthManager {
   }
 
   /** Verifies that our Firebase database is reachable; the result goes to the on-screen log. */
+  /** State of our own servers: 0 unknown, 1 reachable, 2 unreachable. */
+  public static int databaseState () {
+    return databaseState;
+  }
+
+  /** Short label of our servers for the UI. */
+  public static String databaseStateLabel () {
+    switch (databaseState) {
+      case 1:
+        return "\u043d\u0430\u0448\u0438 \u0441\u0435\u0440\u0432\u0435\u0440\u044b: \u043e\u043a";
+      case 2:
+        return "\u043d\u0430\u0448\u0438 \u0441\u0435\u0440\u0432\u0435\u0440\u044b: \u043d\u0435\u0442 \u0441\u0432\u044f\u0437\u0438";
+      default:
+        return "\u043d\u0430\u0448\u0438 \u0441\u0435\u0440\u0432\u0435\u0440\u044b: \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430\u2026";
+    }
+  }
+
   public static void probe (Context context) {
     final Context appContext = context.getApplicationContext();
     ConnectionLog.add("Firebase: \u043f\u0440\u043e\u0432\u0435\u0440\u044f\u044e \u0431\u0430\u0437\u0443 %s\u2026", PROJECT_ID);
     read(appContext, "users", (value, error) -> {
       if (error != null) {
+        databaseState = 2;
         ConnectionLog.add("Firebase: \u0411\u0410\u0417\u0410 \u041d\u0415\u0414\u041e\u0421\u0422\u0423\u041f\u041d\u0410 \u2014 %s", error);
       } else {
+        databaseState = 1;
         int count = value != null ? value.length() : 0;
         ConnectionLog.add("Firebase: \u0431\u0430\u0437\u0430 \u0434\u043e\u0441\u0442\u0443\u043f\u043d\u0430, \u0430\u043a\u043a\u0430\u0443\u043d\u0442\u043e\u0432: %d", count);
       }
