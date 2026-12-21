@@ -148,14 +148,6 @@ val validateApiTokens = tasks.register<ValidateApiTokensTask>("validateApiTokens
   )
   googleServicesJson.fileValue(usedGoogleServices)
 }
-val generateIcons = tasks.register<GenerateIconsTask>("generateIcons") {
-  group = "Setup"
-  description = "Draws UI icons from code into PNGs for every screen density"
-  // Output
-  outputDir.set(layout.buildDirectory.dir(
-    "generated/tgx/icons/res"
-  ))
-}
 val fetchLocalizedStrings = tasks.register<FetchLocalizedStringsTask>("fetchLocalizedStrings") {
   group = "Setup"
   description = "Generates and updates all strings.xml resources based on translations.telegram.org"
@@ -852,10 +844,6 @@ android {
       // Fetch en+ru strings and restrict packaged locales for every variant
       variant.sources.res?.addGeneratedSourceDirectory(
         fetchLocalizedStrings, FetchLocalizedStringsTask::resOutputDir
-      )
-      // Icons: one definition in code, PNGs for mdpi … xxxhdpi at build time
-      variant.sources.res?.addGeneratedSourceDirectory(
-        generateIcons, GenerateIconsTask::outputDir
       )
       variant.androidResources.localeFilters.addAll(
         fetchLocalizedStrings.flatMap { it.localeFiltersOutputFile }.map { file ->

@@ -396,6 +396,14 @@
       android:name=".auth.AccountActivity"
       android:theme="@style/TeleferTheme"
       android:exported="false" />
+    <activity
+      android:name=".auth.SettingsActivity"
+      android:theme="@style/TeleferTheme"
+      android:exported="false" />
+    <activity
+      android:name=".auth.ProfileActivity"
+      android:theme="@style/TeleferTheme"
+      android:exported="false" />
 
     <activity
       android:name=".MainActivity"

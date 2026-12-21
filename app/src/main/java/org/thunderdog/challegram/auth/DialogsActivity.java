@@ -85,9 +85,7 @@ public class DialogsActivity extends Activity {
     avatarView.setOnClickListener(v -> startActivity(new Intent(this, AccountActivity.class)));
     findViewById(R.id.dialogHeaderMore).setOnClickListener(v -> startActivity(new Intent(this, AccountActivity.class)));
     findViewById(R.id.dialogFab).setOnClickListener(v -> startActivity(new Intent(this, SearchActivity.class)));
-    findViewById(R.id.tabContacts).setOnClickListener(v -> startActivity(new Intent(this, SearchActivity.class)));
-    findViewById(R.id.tabSettings).setOnClickListener(v -> startActivity(new Intent(this, AccountActivity.class)));
-    findViewById(R.id.tabProfile).setOnClickListener(v -> startActivity(new Intent(this, AccountActivity.class)));
+    Tabs.setup(this, 0);
     String name = AuthManager.displayName(this);
     if (name == null || name.isEmpty()) {
       name = AuthManager.username(this);
