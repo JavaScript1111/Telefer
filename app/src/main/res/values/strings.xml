@@ -6177,7 +6177,7 @@
   <string name="settings_more">Ещё</string>
   <string name="settings_accounts">Аккаунты</string>
   <string name="profile_photo">Выбрать фото</string>
-  <string name="profile_online_one">1 в сети</string>
+  <string name="profile_online_now">1 в сети</string>
   <string name="profile_channel">Канал</string>
   <string name="profile_read_time">ПТ</string>
   <string name="profile_posts">Публикации</string>
