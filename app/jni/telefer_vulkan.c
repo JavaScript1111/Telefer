@@ -66,8 +66,8 @@ static int loaderReady;
 static Renderer *active;
 
 /* ---- instance level function pointers ---- */
-static PFN_vkCreateAndroidSurfaceKHR pCreateAndroidSurface;
-static PFN_vkDestroySurfaceKHR pDestroySurface;
+static PFN_vkCreateAndroidSurfaceKHR pCreateAndroidSurfaceKHR;
+static PFN_vkDestroySurfaceKHR pDestroySurfaceKHR;
 static PFN_vkEnumeratePhysicalDevices pEnumeratePhysicalDevices;
 static PFN_vkGetPhysicalDeviceProperties pGetPhysicalDeviceProperties;
 static PFN_vkGetPhysicalDeviceQueueFamilyProperties pGetPhysicalDeviceQueueFamilyProperties;
@@ -80,9 +80,9 @@ static PFN_vkGetDeviceProcAddr pGetDeviceProcAddr;
 
 /* ---- device level function pointers ---- */
 static PFN_vkGetDeviceQueue pGetDeviceQueue;
-static PFN_vkCreateSwapchainKHR pCreateSwapchain;
-static PFN_vkDestroySwapchainKHR pDestroySwapchain;
-static PFN_vkGetSwapchainImagesKHR pGetSwapchainImages;
+static PFN_vkCreateSwapchainKHR pCreateSwapchainKHR;
+static PFN_vkDestroySwapchainKHR pDestroySwapchainKHR;
+static PFN_vkGetSwapchainImagesKHR pGetSwapchainImagesKHR;
 static PFN_vkCreateImageView pCreateImageView;
 static PFN_vkDestroyImageView pDestroyImageView;
 static PFN_vkCreateRenderPass pCreateRenderPass;
@@ -103,10 +103,10 @@ static PFN_vkCreateFence pCreateFence;
 static PFN_vkDestroyFence pDestroyFence;
 static PFN_vkWaitForFences pWaitForFences;
 static PFN_vkResetFences pResetFences;
-static PFN_vkAcquireNextImageKHR pAcquireNextImage;
+static PFN_vkAcquireNextImageKHR pAcquireNextImageKHR;
 static PFN_vkQueueSubmit pQueueSubmit;
 static PFN_vkQueueWaitIdle pQueueWaitIdle;
-static PFN_vkQueuePresentKHR pQueuePresent;
+static PFN_vkQueuePresentKHR pQueuePresentKHR;
 static PFN_vkDeviceWaitIdle pDeviceWaitIdle;
 static PFN_vkDestroyDevice pDestroyDevice;
 
@@ -282,7 +282,7 @@ static void destroySwapchain (Renderer *r) {
     r->renderPass = VK_NULL_HANDLE;
   }
   if (r->swapchain) {
-    pDestroySwapchain(r->device, r->swapchain, NULL);
+    pDestroySwapchainKHR(r->device, r->swapchain, NULL);
     r->swapchain = VK_NULL_HANDLE;
   }
   r->imageCount = 0;
@@ -383,18 +383,18 @@ static int createSwapchain (Renderer *r) {
   info.clipped = VK_TRUE;
   info.oldSwapchain = VK_NULL_HANDLE;
 
-  VkResult result = pCreateSwapchain(r->device, &info, NULL, &r->swapchain);
+  VkResult result = pCreateSwapchainKHR(r->device, &info, NULL, &r->swapchain);
   if (result != VK_SUCCESS) {
     setError("vkCreateSwapchainKHR failed");
     return 0;
   }
 
-  pGetSwapchainImages(r->device, r->swapchain, &imageCount, NULL);
+  pGetSwapchainImagesKHR(r->device, r->swapchain, &imageCount, NULL);
   r->imageCount = imageCount;
   r->images = calloc(imageCount, sizeof(VkImage));
   r->views = calloc(imageCount, sizeof(VkImageView));
   r->framebuffers = calloc(imageCount, sizeof(VkFramebuffer));
-  pGetSwapchainImages(r->device, r->swapchain, &imageCount, r->images);
+  pGetSwapchainImagesKHR(r->device, r->swapchain, &imageCount, r->images);
 
   if (!createRenderPass(r)) {
     return 0;
@@ -445,7 +445,7 @@ static void destroyRenderer (Renderer *r) {
     if (pDestroyDevice) pDestroyDevice(r->device, NULL);
   }
   if (r->instance) {
-    if (r->surface && pDestroySurface) pDestroySurface(r->instance, r->surface, NULL);
+    if (r->surface && pDestroySurfaceKHR) pDestroySurfaceKHR(r->instance, r->surface, NULL);
     if (pDestroyInstance) pDestroyInstance(r->instance, NULL);
   }
   if (r->window) {
@@ -502,7 +502,7 @@ Java_org_thunderdog_challegram_auth_VulkanSurfaceView_nativeCreate (JNIEnv *env,
   VkAndroidSurfaceCreateInfoKHR surfaceInfo = {0};
   surfaceInfo.sType = VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR;
   surfaceInfo.window = r->window;
-  if (pCreateAndroidSurface(r->instance, &surfaceInfo, NULL, &r->surface) != VK_SUCCESS) {
+  if (pCreateAndroidSurfaceKHR(r->instance, &surfaceInfo, NULL, &r->surface) != VK_SUCCESS) {
     setError("vkCreateAndroidSurfaceKHR failed");
     destroyRenderer(r);
     return 0;
@@ -653,7 +653,7 @@ Java_org_thunderdog_challegram_auth_VulkanSurfaceView_nativeRenderFrame (JNIEnv 
   pWaitForFences(r->device, 1, &r->fence, VK_TRUE, UINT64_MAX);
 
   uint32_t imageIndex = 0;
-  VkResult acquire = pAcquireNextImage(r->device, r->swapchain, UINT64_MAX, r->imageAvailable, VK_NULL_HANDLE, &imageIndex);
+  VkResult acquire = pAcquireNextImageKHR(r->device, r->swapchain, UINT64_MAX, r->imageAvailable, VK_NULL_HANDLE, &imageIndex);
   if (acquire == VK_ERROR_OUT_OF_DATE_KHR) {
     destroySwapchain(r);
     return createSwapchain(r) ? 0 : -1;
@@ -715,7 +715,7 @@ Java_org_thunderdog_challegram_auth_VulkanSurfaceView_nativeRenderFrame (JNIEnv 
   present.pSwapchains = &r->swapchain;
   present.pImageIndices = &imageIndex;
 
-  VkResult presented = pQueuePresent(r->queue, &present);
+  VkResult presented = pQueuePresentKHR(r->queue, &present);
   if (presented == VK_ERROR_OUT_OF_DATE_KHR || presented == VK_SUBOPTIMAL_KHR) {
     destroySwapchain(r);
     return createSwapchain(r) ? 0 : -1;
