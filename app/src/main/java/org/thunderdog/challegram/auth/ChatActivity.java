@@ -237,7 +237,7 @@ public class ChatActivity extends Activity {
       holder.bubble.setBackgroundResource(own ? R.drawable.msg_bubble_own : R.drawable.msg_bubble_other);
       // Свои сообщения — слева, чужие — справа (аватарка справа от чужого пузыря).
       holder.row.setGravity(own ? android.view.Gravity.START : android.view.Gravity.END);
-      int density = holder.row.getResources().getDisplayMetrics().density;
+      float density = holder.row.getResources().getDisplayMetrics().density;
       android.widget.LinearLayout.LayoutParams avatarParams =
         (android.widget.LinearLayout.LayoutParams) holder.avatar.getLayoutParams();
       avatarParams.setMarginStart(own ? 0 : (int) (6 * density));
