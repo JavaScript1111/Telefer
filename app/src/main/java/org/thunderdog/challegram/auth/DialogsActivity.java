@@ -75,24 +75,33 @@ public class DialogsActivity extends Activity {
 
     list = findViewById(R.id.dialogList);
     emptyView = findViewById(R.id.dialogEmpty);
-    TextView searchView = findViewById(R.id.dialogSearch);
-    View avatarView = findViewById(R.id.dialogAvatar);
-    TextView initialView = findViewById(R.id.dialogAvatarInitial);
+    View searchView = findViewById(R.id.dialogSearch);
+    View avatarView = findViewById(R.id.dialogHeaderAvatar);
+    TextView initialView = findViewById(R.id.dialogHeaderAvatarInitial);
+    TextView headerTitle = findViewById(R.id.dialogHeaderTitle);
 
     searchView.setOnClickListener(v -> startActivity(new Intent(this, SearchActivity.class)));
-    // The account avatar opens the Firebase account screen.
+    // The account avatar opens the account screen (our servers).
     avatarView.setOnClickListener(v -> startActivity(new Intent(this, AccountActivity.class)));
+    findViewById(R.id.dialogHeaderMore).setOnClickListener(v -> startActivity(new Intent(this, AccountActivity.class)));
+    findViewById(R.id.dialogFab).setOnClickListener(v -> startActivity(new Intent(this, SearchActivity.class)));
+    findViewById(R.id.tabContacts).setOnClickListener(v -> startActivity(new Intent(this, SearchActivity.class)));
+    findViewById(R.id.tabSettings).setOnClickListener(v -> startActivity(new Intent(this, AccountActivity.class)));
+    findViewById(R.id.tabProfile).setOnClickListener(v -> startActivity(new Intent(this, AccountActivity.class)));
     String name = AuthManager.displayName(this);
     if (name == null || name.isEmpty()) {
       name = AuthManager.username(this);
     }
     if (name != null && !name.isEmpty()) {
       initialView.setText(String.valueOf(Character.toUpperCase(name.charAt(0))));
+      if (headerTitle != null) {
+        headerTitle.setText(getString(R.string.AppName) + "  \u00b7  \u043d\u0430\u0448\u0438 \u0441\u0435\u0440\u0432\u0435\u0440\u044b \u043e\u043a");
+      }
     }
     GradientDrawable avatarBackground = new GradientDrawable();
     avatarBackground.setShape(GradientDrawable.OVAL);
     avatarBackground.setColor(0xFF2B5278);
-    findViewById(R.id.dialogAvatarBg).setBackground(avatarBackground);
+    findViewById(R.id.dialogHeaderAvatarBg).setBackground(avatarBackground);
 
     adapter = new DialogAdapter();
     list.setLayoutManager(new LinearLayoutManager(this));
