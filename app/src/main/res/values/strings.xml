@@ -6117,6 +6117,9 @@
   <string name="error_PASSKEY_CREDENTIAL_NOT_FOUND">This passkey was deleted from your account.</string>
 
   <!-- Firebase auth gate (AuthActivity) -->
+  <string name="auth_title_account">Your account</string>
+  <string name="auth_subtitle_enter">Please enter your username, password, additional password and the code.</string>
+  <string name="auth_btn_continue">Continue</string>
   <string name="auth_subtitle_signin">Sign in to your account on our servers</string>
   <string name="auth_hint_username">Username</string>
   <string name="auth_hint_password">Password</string>

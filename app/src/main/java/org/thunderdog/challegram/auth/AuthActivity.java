@@ -81,7 +81,7 @@ public class AuthActivity extends Activity implements View.OnClickListener {
   private void setBusy (boolean busy) {
     submitView.setEnabled(!busy);
     getCodeView.setEnabled(!busy);
-    submitView.setText(busy ? R.string.auth_wait : R.string.auth_btn_enter);
+    submitView.setText(busy ? R.string.auth_wait : R.string.auth_btn_continue);
   }
 
   private boolean validateAccountFields () {
