@@ -57,7 +57,9 @@ public class SettingsActivity extends Activity {
 
     click(R.id.settingsQr, R.string.settings_qr);
     click(R.id.settingsSearch, R.string.search_title_hint);
-    click(R.id.settingsMore, R.string.settings_more);
+    click(R.id.settingsMore, -1, () -> {
+      startActivity(new Intent(this, NativeRenderActivity.class));
+    });
     click(R.id.settingsCamera, R.string.profile_photo);
     click(R.id.rowAccounts, -1, () -> {
       startActivity(new Intent(this, AccountActivity.class));

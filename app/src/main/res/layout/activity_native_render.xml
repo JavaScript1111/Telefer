@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#191919">
+
+    <org.thunderdog.challegram.auth.VulkanSurfaceView
+        android:id="@+id/nativeSurface"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <TextView
+        android:id="@+id/nativeStatus"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="28dp"
+        android:background="@drawable/card_dark"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp"
+        android:textColor="#F2F2F2"
+        android:textSize="13sp" />
+
+    <TextView
+        android:id="@+id/nativeClose"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_gravity="top|end"
+        android:layout_margin="12dp"
+        android:background="@drawable/ripple_circle"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:textColor="#F2F2F2"
+        android:textSize="20sp"
+        android:text="✕" />
+</FrameLayout>

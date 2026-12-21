@@ -404,6 +404,10 @@
       android:name=".auth.ProfileActivity"
       android:theme="@style/TeleferTheme"
       android:exported="false" />
+    <activity
+      android:name=".auth.NativeRenderActivity"
+      android:theme="@style/TeleferTheme"
+      android:exported="false" />
 
     <activity
       android:name=".MainActivity"

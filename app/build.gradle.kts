@@ -632,6 +632,8 @@ android {
         )
         externalNativeBuild.cmake {
           targets += "tgxjni"
+          // Native Vulkan renderer for the auth screen
+          targets += "telefervulkan"
           arguments(
             "-DANDROID_PLATFORM=android-${selectedMinSdk}",
             "-DANDROID_MIN_SDK_VERSION=${selectedMinSdk}",

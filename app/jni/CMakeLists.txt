@@ -224,6 +224,15 @@ else()
   message(WARNING "./gradlew patchJetpackMedia was not run yet")
 endif()
 
+# == Native Vulkan renderer (registration screen) ==
+# A standalone shared library: the loader is opened with dlopen() at runtime,
+# so nothing is linked against libvulkan.so and old devices keep working.
+add_library(telefervulkan SHARED
+  telefer_vulkan.c
+)
+target_compile_options(telefervulkan PRIVATE "-Wall" "-Wno-unused-parameter")
+target_link_libraries(telefervulkan android log)
+
 add_library(${NATIVE_LIB} SHARED ${NATIVE_SOURCES})
 # Types of libprisma have virtual functions in headers, so their users need RTTI too
 set_source_files_properties(syntax.cpp PROPERTIES
